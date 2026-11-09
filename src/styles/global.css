@@ -1434,6 +1434,10 @@ kbd {
   padding: 0;
   display: flex;
   overflow: hidden;
+  /* Fill the modal so a flush body (settings) reaches the bottom edge instead
+     of stopping at its content height and leaving the nav column short. */
+  flex: 1;
+  min-height: 0;
 }
 
 .modal__footer {

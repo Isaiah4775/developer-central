@@ -896,16 +896,6 @@ export function SettingsDialog() {
       onClose={() => setOpen(false)}
       wide
       bodyFlush
-      footer={
-        <>
-          <span className="muted" style={{ marginRight: "auto", fontSize: 11 }}>
-            Changes save automatically
-          </span>
-          <button className="btn btn--primary" onClick={() => setOpen(false)}>
-            Done
-          </button>
-        </>
-      }
     >
       <div className="settings">
         <nav className="settings__nav" aria-label="Settings sections">
