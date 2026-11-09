@@ -1,0 +1,189 @@
+/** Shared shapes. Every interface here mirrors a struct in `src-tauri/src`. */
+
+export type ThemeName = "dark" | "light";
+export type AccentName = "indigo" | "emerald" | "amber" | "sky" | "rose";
+
+export interface ProjectInfo {
+  name: string;
+  path: string;
+}
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+}
+
+export interface SearchHit {
+  name: string;
+  path: string;
+  dir: string;
+}
+
+export interface GitInfo {
+  isRepo: boolean;
+  branch: string | null;
+  head: string | null;
+}
+
+export interface TextFile {
+  path: string;
+  content: string;
+  bytes: number;
+  lines: number;
+  /** Disk modification time in ms, used to detect outside edits before saving. */
+  modified: number;
+}
+
+/** Result of a save: the file was written, or disk changed underneath us. */
+export type WriteOutcome =
+  | { status: "written"; entry: FileEntry; modified: number }
+  | { status: "conflict"; modified: number };
+
+export interface CommandOutput {
+  command: string;
+  stdout: string;
+  stderr: string;
+  code: number;
+  durationMs: number;
+  timedOut: boolean;
+}
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  tauriVersion: string;
+  os: string;
+  arch: string;
+  runtime: string;
+}
+
+export interface EditorSettings {
+  fontSize: number;
+  tabSize: number;
+  wordWrap: boolean;
+  autosave: boolean;
+}
+
+export interface TerminalSettings {
+  fontSize: number;
+  shell: string;
+}
+
+export type ProviderKind = "openai" | "anthropic" | "google";
+
+/** A configured AI endpoint. The API key is never part of this shape. */
+export interface AiProviderConfig {
+  id: string;
+  kind: ProviderKind;
+  label: string;
+  baseUrl: string;
+  model: string;
+  contextWindow: number;
+  /** USD per million input tokens. */
+  inputPrice: number;
+  /** USD per million output tokens. */
+  outputPrice: number;
+  enabled: boolean;
+  /** Sampling temperature sent with each request, 0–2. */
+  temperature: number;
+  /** Completion cap in tokens. */
+  maxTokens: number;
+}
+
+export interface AiSettings {
+  enabled: boolean;
+  activeProvider: string;
+  systemPrompt: string;
+  providers: AiProviderConfig[];
+  /** Let the assistant propose whole-file edits the user reviews before applying. */
+  allowEdits: boolean;
+  /** Legacy Stage 1 inline key; migrated to the OS keychain on first launch. */
+  apiKey: string;
+}
+
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+}
+
+export type ChatRole = "user" | "assistant";
+
+export interface ContextAttachment {
+  kind: "selection" | "file" | "project";
+  label: string;
+  path?: string;
+  chars: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: ChatRole;
+  content: string;
+  createdAt: number;
+  usage?: AiUsage;
+  cost?: number;
+  error?: string;
+  stopped?: boolean;
+  attachments?: ContextAttachment[];
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  providerId: string;
+  model: string;
+  messages: ChatMessage[];
+}
+
+export interface Settings {
+  theme: ThemeName;
+  accent: AccentName;
+  /** Ask before deleting files or discarding unsaved changes. */
+  confirmDestructive: boolean;
+  editor: EditorSettings;
+  terminal: TerminalSettings;
+  ai: AiSettings;
+  recentProjects: string[];
+}
+
+export interface EditorTab {
+  /** Stable identity; survives renames so undo history is preserved. */
+  id: string;
+  path: string;
+  title: string;
+  language: string;
+  content: string;
+  savedContent: string;
+  /** Disk mtime at the last read/write, for conflict detection. */
+  modified: number;
+  /** Bumped when the buffer is reloaded from disk so the editor can rebuild. */
+  reloadToken: number;
+  cursorLine: number;
+  cursorColumn: number;
+}
+
+export type PanelView = "terminal" | "problems" | "output" | "search" | "git";
+
+export interface ToastMessage {
+  id: string;
+  kind: "info" | "success" | "error";
+  message: string;
+}
+
+export interface TerminalLine {
+  id: string;
+  kind: "command" | "stdout" | "stderr" | "meta" | "notice";
+  text: string;
+}
+
+export interface OutputLine {
+  id: string;
+  time: string;
+  level: "info" | "warn" | "error";
+  message: string;
+}

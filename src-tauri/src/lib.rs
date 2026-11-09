@@ -1,0 +1,116 @@
+mod ai;
+mod commands;
+mod paths;
+mod services;
+mod state;
+mod window_state;
+
+use state::AppState;
+use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{Emitter, Manager};
+
+/// Native menu.
+///
+/// Undo/redo are deliberately absent so CodeMirror keeps `Cmd+Z` for its own
+/// history, and Quit is a custom item that asks the frontend first, so unsaved
+/// work is never discarded without confirmation.
+fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let about = PredefinedMenuItem::about(
+        app,
+        Some("About Dev Command Center"),
+        Some(AboutMetadata {
+            name: Some("Dev Command Center".into()),
+            version: Some(env!("CARGO_PKG_VERSION").into()),
+            comments: Some("A local-first desktop command center for developers.".into()),
+            ..Default::default()
+        }),
+    )?;
+    let settings = MenuItem::with_id(app, "app:settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
+    let quit = MenuItem::with_id(
+        app,
+        "app:quit",
+        "Quit Dev Command Center",
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
+
+    let app_menu = Submenu::with_items(
+        app,
+        "Dev Command Center",
+        true,
+        &[
+            &about,
+            &PredefinedMenuItem::separator(app)?,
+            &settings,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+
+    let edit_menu = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+
+    Menu::with_items(app, &[&app_menu, &edit_menu])
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(AppState::new())
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::restore(&window);
+            }
+            Ok(())
+        })
+        .menu(build_menu)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "app:settings" => {
+                let _ = app.emit("app://open-settings", ());
+            }
+            "app:quit" => {
+                let _ = app.emit("app://quit-requested", ());
+            }
+            _ => {}
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::project::open_project,
+            commands::project::close_project,
+            commands::project::current_project,
+            commands::project::list_directory,
+            commands::project::search_files,
+            commands::project::project_snapshot,
+            commands::project::git_status,
+            commands::filesystem::read_text_file,
+            commands::filesystem::write_text_file,
+            commands::filesystem::create_file,
+            commands::filesystem::create_directory,
+            commands::filesystem::rename_entry,
+            commands::filesystem::delete_entry,
+            commands::terminal::run_command,
+            commands::settings::settings_load,
+            commands::settings::settings_save,
+            commands::settings::recent_projects,
+            commands::system::app_info,
+            commands::system::exit_app,
+            commands::ai::ai_stream,
+            commands::ai::ai_cancel,
+            commands::ai::ai_secret_set,
+            commands::ai::ai_secret_status,
+            commands::ai::ai_secret_clear,
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to start Dev Command Center");
+}

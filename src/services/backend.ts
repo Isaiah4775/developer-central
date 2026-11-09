@@ -1,0 +1,174 @@
+/**
+ * Single boundary between the UI and the Rust backend.
+ * Nothing else in the frontend calls `invoke` directly, so commands and their
+ * argument names live in exactly one place.
+ */
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import type {
+  AppInfo,
+  CommandOutput,
+  FileEntry,
+  GitInfo,
+  ProjectInfo,
+  SearchHit,
+  Settings,
+  TextFile,
+  WriteOutcome,
+} from "@/types";
+
+const DESKTOP_MISSING =
+  "The desktop bridge is unavailable in a browser tab. Launch the app with `npm run tauri dev`.";
+
+export const isDesktop =
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+function assertDesktop(): void {
+  if (!isDesktop) {
+    throw new Error(DESKTOP_MISSING);
+  }
+}
+
+export function errorMessage(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (error instanceof Error) return error.message;
+  return "Something went wrong";
+}
+
+/* ------------------------------- project -------------------------------- */
+
+export async function pickProjectDirectory(): Promise<string | null> {
+  assertDesktop();
+  const selected = await open({
+    directory: true,
+    multiple: false,
+    title: "Open a project folder",
+  });
+  if (typeof selected === "string") return selected;
+  return null;
+}
+
+export async function openProject(path: string): Promise<ProjectInfo> {
+  assertDesktop();
+  return invoke<ProjectInfo>("open_project", { path });
+}
+
+export async function currentProject(): Promise<ProjectInfo | null> {
+  assertDesktop();
+  return invoke<ProjectInfo | null>("current_project");
+}
+
+export async function closeProject(): Promise<void> {
+  assertDesktop();
+  return invoke<void>("close_project");
+}
+
+export async function listDirectory(path?: string): Promise<FileEntry[]> {
+  assertDesktop();
+  return invoke<FileEntry[]>("list_directory", { path: path ?? null });
+}
+
+export async function searchFiles(query: string): Promise<SearchHit[]> {
+  assertDesktop();
+  return invoke<SearchHit[]>("search_files", { query });
+}
+
+/** Bounded text snapshot of the project, used for "attach whole project" context. */
+export async function projectSnapshot(): Promise<{ path: string; content: string }[]> {
+  assertDesktop();
+  return invoke<{ path: string; content: string }[]>("project_snapshot");
+}
+
+export async function gitStatus(): Promise<GitInfo> {
+  assertDesktop();
+  return invoke<GitInfo>("git_status");
+}
+
+/* ------------------------------ filesystem ------------------------------ */
+
+export async function readTextFile(path: string): Promise<TextFile> {
+  assertDesktop();
+  return invoke<TextFile>("read_text_file", { path });
+}
+
+export async function writeTextFile(
+  path: string,
+  content: string,
+  expectedModified?: number | null,
+): Promise<WriteOutcome> {
+  assertDesktop();
+  return invoke<WriteOutcome>("write_text_file", {
+    path,
+    content,
+    expectedModified: expectedModified ?? null,
+  });
+}
+
+export async function createFile(
+  parent: string | null,
+  name: string,
+): Promise<FileEntry> {
+  assertDesktop();
+  return invoke<FileEntry>("create_file", { parent, name });
+}
+
+export async function createDirectory(
+  parent: string | null,
+  name: string,
+): Promise<FileEntry> {
+  assertDesktop();
+  return invoke<FileEntry>("create_directory", { parent, name });
+}
+
+export async function renameEntry(
+  path: string,
+  newName: string,
+): Promise<FileEntry> {
+  assertDesktop();
+  return invoke<FileEntry>("rename_entry", { path, newName });
+}
+
+export async function deleteEntry(path: string): Promise<void> {
+  assertDesktop();
+  return invoke<void>("delete_entry", { path });
+}
+
+/* -------------------------------- terminal ------------------------------- */
+
+export async function runCommand(
+  command: string,
+  cwd?: string,
+): Promise<CommandOutput> {
+  assertDesktop();
+  return invoke<CommandOutput>("run_command", { command, cwd: cwd ?? null });
+}
+
+/* -------------------------------- settings ------------------------------- */
+
+export async function loadSettings(): Promise<Settings> {
+  assertDesktop();
+  return invoke<Settings>("settings_load");
+}
+
+export async function saveSettings(settings: Settings): Promise<Settings> {
+  assertDesktop();
+  return invoke<Settings>("settings_save", { settings });
+}
+
+export async function recentProjects(): Promise<string[]> {
+  assertDesktop();
+  return invoke<string[]>("recent_projects");
+}
+
+/* -------------------------------- system -------------------------------- */
+
+export async function appInfo(): Promise<AppInfo> {
+  assertDesktop();
+  return invoke<AppInfo>("app_info");
+}
+
+/** Shut the whole process down (the frontend guards this with a save check). */
+export async function exitApp(): Promise<void> {
+  assertDesktop();
+  return invoke<void>("exit_app");
+}
