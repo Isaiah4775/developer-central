@@ -8,7 +8,7 @@ terminal surface, settings and command palette — the Stage 2 AI workspace:
 streaming chat against OpenAI-compatible, Anthropic and Google endpoints, with
 keychain-held credentials and explicitly attached project context — and the Stage 3
 edit loop: the assistant proposes whole files, you review a diff line by line, and
-only then does anything reach disk.
+only then does anything reach disk, and you choose the model yourself.
 
 ---
 
@@ -70,7 +70,19 @@ With **Allow file edits** on, the system prompt asks the model for one fenced
 There is still no autonomous agent loop or tool calling: each proposal is a single
 turn the user accepts or ignores.
 
----
+## Choosing a model
+
+The AI panel has one model picker, and you are the only thing that decides what it
+uses. Every enabled provider appears as `Label · model`; the choice is saved with
+the rest of your settings and applies to the next chat turn and to agent runs.
+There is no classifier, no router model and no hidden second opinion: if the
+selected provider is disabled, the first enabled provider is used and the panel
+makes that visible.
+
+To use a different model, add a provider in Settings → AI providers, enable it and
+pick it in the panel. Model identifiers, base URLs, prices and sampling all live on
+the provider record, so switching models is a dropdown change rather than a code
+change. The agent uses the same pick — one setting, one model, no surprises.
 
 ## Getting started
 

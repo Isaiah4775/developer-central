@@ -3,11 +3,13 @@ import type { AiProviderConfig, Settings } from "@/types";
 
 /**
  * The store is the seam between the UI and the streaming bridge, so these tests
- * drive it with a fake bridge: send, stream, finish, stop, retry.
+ * drive it with a fake bridge: send, stream, finish, stop, retry. There is no
+ * router: the provider in settings is exactly the one that is used.
  */
 
 const fixture = vi.hoisted(() => ({
   settings: null as unknown as Settings,
+  toast: vi.fn(),
 }));
 
 vi.mock("@/editor/bridge", () => ({ getActiveEditorView: () => null }));
@@ -33,6 +35,7 @@ vi.mock("@/state/store", () => ({
       settings: fixture.settings,
       tabs: [],
       activeTabId: null,
+      toast: fixture.toast,
     }),
   },
 }));
@@ -68,6 +71,7 @@ function makeSettings(patch: Partial<Settings["ai"]> = {}): Settings {
       systemPrompt: "",
       allowEdits: true,
       apiKey: "",
+      agent: { maxSteps: 12, allowCommands: true },
       providers: [provider(), provider({ id: "anthropic", label: "Anthropic", enabled: false })],
       ...patch,
     },
@@ -119,12 +123,13 @@ beforeEach(() => {
     value: storage(),
   });
   fixture.settings = makeSettings();
+  fixture.toast.mockClear();
   startStream.mockClear();
   resetStore();
 });
 
 describe("sending a message", () => {
-  it("creates a conversation and starts a stream", async () => {
+  it("creates a conversation and starts a stream on the selected model", async () => {
     await useAiStore.getState().send("  explain this  ");
 
     const state = useAiStore.getState();
@@ -132,6 +137,7 @@ describe("sending a message", () => {
     expect(state.conversations[0].title).toBe("explain this");
     expect(state.conversations[0].messages).toHaveLength(1);
     expect(state.conversations[0].messages[0].content).toBe("explain this");
+    expect(state.conversations[0].model).toBe("gpt-4o-mini");
     expect(state.streaming).toBe(true);
     expect(startStream).toHaveBeenCalledTimes(1);
 
@@ -162,7 +168,28 @@ describe("sending a message", () => {
     expect(useAiStore.getState().streaming).toBe(false);
   });
 
-  it("falls back to the first enabled provider", async () => {
+  it("uses exactly the model the user picked", async () => {
+    fixture.settings = makeSettings({
+      activeProvider: "anthropic",
+      providers: [
+        provider(),
+        provider({
+          id: "anthropic",
+          label: "Anthropic",
+          model: "claude-sonnet-4-5",
+          enabled: true,
+        }),
+      ],
+    });
+
+    await useAiStore.getState().send("explain this function");
+
+    expect(startStream).toHaveBeenCalledTimes(1);
+    expect(startStream.mock.calls[0][1]).toMatchObject({ providerId: "anthropic" });
+    expect(useAiStore.getState().conversations[0].model).toBe("claude-sonnet-4-5");
+  });
+
+  it("falls back to the first enabled provider when the pick is disabled", async () => {
     fixture.settings = makeSettings({
       activeProvider: "anthropic",
       providers: [provider({ enabled: true }), provider({ id: "anthropic", enabled: false })],

@@ -8,6 +8,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type {
   AppInfo,
   CommandOutput,
+  ContentHit,
   FileEntry,
   GitInfo,
   ProjectInfo,
@@ -73,6 +74,12 @@ export async function searchFiles(query: string): Promise<SearchHit[]> {
   return invoke<SearchHit[]>("search_files", { query });
 }
 
+/** Content search used by the agent: path, line number and matching text. */
+export async function searchProject(query: string): Promise<ContentHit[]> {
+  assertDesktop();
+  return invoke<ContentHit[]>("search_project", { query });
+}
+
 /** Bounded text snapshot of the project, used for "attach whole project" context. */
 export async function projectSnapshot(): Promise<{ path: string; content: string }[]> {
   assertDesktop();
@@ -135,12 +142,22 @@ export async function deleteEntry(path: string): Promise<void> {
 
 /* -------------------------------- terminal ------------------------------- */
 
+/**
+ * Run one command. `approved` is only ever set after the user has seen the exact
+ * command; the Rust side refuses anything destructive without it.
+ */
 export async function runCommand(
   command: string,
   cwd?: string,
+  options: { approved?: boolean; timeoutSecs?: number } = {},
 ): Promise<CommandOutput> {
   assertDesktop();
-  return invoke<CommandOutput>("run_command", { command, cwd: cwd ?? null });
+  return invoke<CommandOutput>("run_command", {
+    command,
+    cwd: cwd ?? null,
+    approved: options.approved ?? false,
+    timeoutSecs: options.timeoutSecs ?? null,
+  });
 }
 
 /* -------------------------------- settings ------------------------------- */

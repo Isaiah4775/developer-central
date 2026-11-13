@@ -1,9 +1,11 @@
-//! Guarded command execution for the integrated terminal.
+//! Guarded command execution for the integrated terminal and the AI agent.
 //!
-//! Stage 1 deliberately ships a *safe* subset instead of a free-form shell:
-//! commands are parsed into argv (never handed to a shell), matched against an
-//! allowlist, blocked from absolute / parent-traversing paths, and confined to
-//! the project root. A real PTY session replaces this in a later stage.
+//! Nothing is ever handed to a shell: the line is split into argv, so pipes,
+//! redirection and substitution are rejected outright, and every argument must
+//! stay inside the project. Each command is then classified. Read-only and
+//! build/test commands run freely; anything that can delete, overwrite or
+//! publish is `Confirm`, and the caller must pass `approved` after the user has
+//! seen the exact command. The UI never hides a command from the user.
 
 use serde::Serialize;
 use std::io::Read;
@@ -14,21 +16,52 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const OUTPUT_LIMIT: usize = 200_000;
-const TIMEOUT: Duration = Duration::from_secs(15);
+pub const DEFAULT_TIMEOUT_SECS: u64 = 15;
+const MAX_TIMEOUT_SECS: u64 = 900;
 
-/// Commands that only ever read project state and cannot mutate the machine.
-const SAFE_BINARIES: &[&str] = &[
+/// What running a command is allowed to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Permission {
+    /// Cannot modify the project or the machine.
+    Safe,
+    /// May delete, overwrite, publish or execute arbitrary project code.
+    Confirm,
+}
+
+/// Commands that only read.
+const READ_ONLY: &[&str] = &[
     "ls", "pwd", "echo", "cat", "head", "tail", "wc", "file", "date", "whoami", "uname", "stat",
-    "basename", "dirname",
+    "basename", "dirname", "rg", "grep", "find", "which", "tree", "du", "diff", "sort", "uniq",
 ];
 
-/// Read-only git subcommands.
-const SAFE_GIT_SUBCOMMANDS: &[&str] = &[
-    "status", "branch", "log", "diff", "show", "rev-parse", "remote", "describe",
+/// Test runners and linters: they read and report, and are the agent's main loop.
+const TESTERS: &[&str] = &["pytest", "vitest", "jest", "tsc", "eslint", "prettier", "ruff", "mypy"];
+
+/// Commands that can destroy data; always confirmed.
+const DESTRUCTIVE: &[&str] = &[
+    "rm", "rmdir", "mv", "dd", "truncate", "shred", "chmod", "chown", "kill", "pkill", "mkfs",
 ];
 
-/// Toolchain probes: usable, but only with version flags.
-const VERSION_ONLY_BINARIES: &[&str] = &["node", "npm", "cargo", "rustc", "python3", "deno", "bun"];
+/// Interpreters: they run arbitrary project code, so they are confirmed.
+const CODE_RUNNERS: &[&str] = &["node", "python3", "python", "npx", "bunx", "tsx", "deno"];
+
+const PACKAGE_MANAGERS: &[&str] = &["npm", "yarn", "pnpm", "bun"];
+
+/// Package scripts that only build or check.
+const SAFE_SCRIPTS: &[&str] = &[
+    "test", "tests", "build", "check", "lint", "typecheck", "type-check", "format", "verify", "ci",
+];
+
+const SAFE_GIT: &[&str] = &[
+    "status", "branch", "log", "diff", "show", "rev-parse", "remote", "describe", "ls-files",
+    "blame",
+];
+
+const CONFIRM_GIT: &[&str] = &[
+    "reset", "clean", "checkout", "restore", "push", "rebase", "merge", "stash", "apply",
+    "cherry-pick", "revert", "commit", "tag", "init", "rm", "mv",
+];
 
 const FORBIDDEN_CHARS: &[char] = &[
     '|', ';', '&', '$', '`', '>', '<', '\n', '\r', '\\', '*', '?', '~', '(', ')', '{', '}',
@@ -51,6 +84,89 @@ pub struct ParsedCommand {
     pub args: Vec<String>,
 }
 
+fn script_is_safe(name: &str) -> bool {
+    SAFE_SCRIPTS.contains(&name)
+}
+
+fn known_program(program: &str) -> bool {
+    READ_ONLY.contains(&program)
+        || TESTERS.contains(&program)
+        || DESTRUCTIVE.contains(&program)
+        || CODE_RUNNERS.contains(&program)
+        || PACKAGE_MANAGERS.contains(&program)
+        || matches!(
+            program,
+            "git" | "cargo" | "go" | "make" | "dotnet" | "swift" | "gradle" | "./gradlew" | "./mvnw"
+        )
+}
+
+fn arg_escapes(arg: &str) -> bool {
+    let value = arg.split_once('=').map(|(_, value)| value).unwrap_or(arg);
+    value.starts_with('/')
+        || value.starts_with('~')
+        || value.contains("..")
+        || arg.contains('\u{0}')
+}
+
+/// Decide whether a command may run without asking. Unknown programs never get
+/// here: `parse` refuses them.
+pub fn classify(program: &str, args: &[String]) -> Permission {
+    let first = args.first().map(String::as_str).unwrap_or("");
+
+    if DESTRUCTIVE.contains(&program) || CODE_RUNNERS.contains(&program) {
+        return Permission::Confirm;
+    }
+    if READ_ONLY.contains(&program) || TESTERS.contains(&program) {
+        return Permission::Safe;
+    }
+    if program == "git" {
+        if SAFE_GIT.contains(&first) {
+            return Permission::Safe;
+        }
+        if CONFIRM_GIT.contains(&first) {
+            return Permission::Confirm;
+        }
+        // An unfamiliar subcommand is treated as able to change state.
+        return Permission::Confirm;
+    }
+    if PACKAGE_MANAGERS.contains(&program) {
+        return match first {
+            "test" | "t" | "ci" => Permission::Safe,
+            "run" | "run-script" => {
+                if script_is_safe(args.get(1).map(String::as_str).unwrap_or("")) {
+                    Permission::Safe
+                } else {
+                    Permission::Confirm
+                }
+            }
+            "--version" | "-v" | "-V" => Permission::Safe,
+            // install, add, remove, update, exec, dlx, publish, link…
+            _ => Permission::Confirm,
+        };
+    }
+    if program == "cargo" {
+        return match first {
+            "test" | "check" | "build" | "clippy" | "fmt" | "metadata" | "tree" | "doc"
+            | "--version" => Permission::Safe,
+            _ => Permission::Confirm,
+        };
+    }
+    if program == "go" {
+        return match first {
+            "test" | "build" | "vet" | "fmt" => Permission::Safe,
+            _ => Permission::Confirm,
+        };
+    }
+    if program == "make" {
+        return if script_is_safe(first) {
+            Permission::Safe
+        } else {
+            Permission::Confirm
+        };
+    }
+    Permission::Confirm
+}
+
 /// Parse and validate a command line. Returns a human-readable refusal otherwise.
 pub fn parse(raw: &str) -> Result<ParsedCommand, String> {
     let trimmed = raw.trim();
@@ -59,7 +175,7 @@ pub fn parse(raw: &str) -> Result<ParsedCommand, String> {
     }
     if let Some(found) = trimmed.chars().find(|c| FORBIDDEN_CHARS.contains(c)) {
         return Err(format!(
-            "Refused: shell metacharacter '{found}' is not allowed in Stage 1"
+            "Refused: shell metacharacter '{found}' is not allowed. Commands run without a shell, so run one command at a time."
         ));
     }
 
@@ -68,47 +184,17 @@ pub fn parse(raw: &str) -> Result<ParsedCommand, String> {
     let args: Vec<String> = tokens.map(str::to_string).collect();
 
     for arg in &args {
-        if arg.starts_with('/') || arg.contains("..") {
+        if arg_escapes(arg) {
             return Err(format!(
                 "Refused: '{arg}' leaves the project directory. Use paths relative to the project root."
             ));
         }
-        if arg.chars().any(|c| c == '\u{0}') {
-            return Err("Refused: invalid argument".into());
-        }
     }
 
-    let known = SAFE_BINARIES.contains(&program.as_str())
-        || program == "git"
-        || VERSION_ONLY_BINARIES.contains(&program.as_str());
-
-    if !known {
+    if !known_program(&program) {
         return Err(format!(
-            "'{program}' is not available in Stage 1. Allowed: ls, pwd, echo, cat, head, tail, wc, file, stat, date, whoami, uname, git status|branch|log|diff|show, and --version probes."
+            "'{program}' is not available. Allowed: read-only tools (ls, cat, rg, grep, git status…), test and build commands (npm test, npm run build, cargo check, cargo test, pytest, tsc, go test…), and package-manager or interpreter commands, which always ask first."
         ));
-    }
-
-    if VERSION_ONLY_BINARIES.contains(&program.as_str())
-        && !args
-            .iter()
-            .all(|arg| arg == "--version" || arg == "-v" || arg == "-V")
-    {
-        return Err(format!(
-            "'{program}' can only be probed with --version in Stage 1"
-        ));
-    }
-
-    if program == "git" {
-        match args.first() {
-            None => return Err("Usage: git status | branch | log | diff | show".into()),
-            Some(sub) if SAFE_GIT_SUBCOMMANDS.contains(&sub.as_str()) => {}
-            Some(sub) => {
-                return Err(format!(
-                    "git {sub} is not enabled yet. Allowed: {}",
-                    SAFE_GIT_SUBCOMMANDS.join(", ")
-                ))
-            }
-        }
     }
 
     Ok(ParsedCommand { program, args })
@@ -133,8 +219,21 @@ fn read_limited<R: Read>(mut reader: R) -> String {
 }
 
 /// Run a validated command with the project root (or a subdirectory of it) as cwd.
-pub fn run(root: &Path, cwd: Option<&str>, raw: &str) -> Result<CommandOutput, String> {
+pub fn run(
+    root: &Path,
+    cwd: Option<&str>,
+    raw: &str,
+    approved: bool,
+    timeout_secs: Option<u64>,
+) -> Result<CommandOutput, String> {
     let parsed = parse(raw)?;
+
+    if classify(&parsed.program, &parsed.args) == Permission::Confirm && !approved {
+        return Err(format!(
+            "'{}' can change or delete data. It needs your approval before it runs.",
+            raw.trim()
+        ));
+    }
 
     let working_dir: PathBuf = match cwd {
         Some(dir) if !dir.trim().is_empty() => {
@@ -155,6 +254,7 @@ pub fn run(root: &Path, cwd: Option<&str>, raw: &str) -> Result<CommandOutput, S
         .env("GIT_PAGER", "cat")
         .env("PAGER", "cat")
         .env("GIT_TERMINAL_PROMPT", "0")
+        .env("CI", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -181,11 +281,16 @@ pub fn run(root: &Path, cwd: Option<&str>, raw: &str) -> Result<CommandOutput, S
         let _ = stderr_tx.send(String::new());
     }
 
+    let limit = Duration::from_secs(
+        timeout_secs
+            .unwrap_or(DEFAULT_TIMEOUT_SECS)
+            .clamp(1, MAX_TIMEOUT_SECS),
+    );
     let mut timed_out = false;
     let code = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status.code().unwrap_or(-1),
-            Ok(None) if started.elapsed() > TIMEOUT => {
+            Ok(None) if started.elapsed() > limit => {
                 let _ = child.kill();
                 let _ = child.wait();
                 timed_out = true;
@@ -207,7 +312,7 @@ pub fn run(root: &Path, cwd: Option<&str>, raw: &str) -> Result<CommandOutput, S
         command: raw.trim().to_string(),
         stdout,
         stderr: if timed_out {
-            format!("{stderr}\nCommand stopped after {}s", TIMEOUT.as_secs())
+            format!("{stderr}\nCommand stopped after {}s", limit.as_secs())
         } else {
             stderr
         },
@@ -220,26 +325,68 @@ pub fn run(root: &Path, cwd: Option<&str>, raw: &str) -> Result<CommandOutput, S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|item| item.to_string()).collect()
+    }
 
     #[test]
     fn blocks_shell_metacharacters() {
         assert!(parse("ls | cat").is_err());
-        assert!(parse("rm -rf /").is_err());
         assert!(parse("echo $HOME").is_err());
+        assert!(parse("cat a && cat b").is_err());
     }
 
     #[test]
     fn blocks_paths_outside_project() {
         assert!(parse("cat /etc/passwd").is_err());
         assert!(parse("cat ../secret").is_err());
+        assert!(parse("rg --path=/etc/hosts needle").is_err());
     }
 
     #[test]
-    fn allows_safe_commands() {
+    fn blocks_unknown_programs() {
+        assert!(parse("curl https://example.com").is_err());
+        assert!(parse("sh script.sh").is_err());
+    }
+
+    #[test]
+    fn allows_read_only_and_build_commands() {
         assert!(parse("ls -la src").is_ok());
         assert!(parse("git status").is_ok());
+        assert!(parse("npm test").is_ok());
+        assert!(parse("cargo check").is_ok());
         assert!(parse("node --version").is_ok());
-        assert!(parse("git push").is_err());
-        assert!(parse("node index.js").is_err());
+    }
+
+    #[test]
+    fn classifies_safe_work() {
+        assert_eq!(classify("ls", &args(&["-la"])), Permission::Safe);
+        assert_eq!(classify("npm", &args(&["test"])), Permission::Safe);
+        assert_eq!(classify("npm", &args(&["run", "build"])), Permission::Safe);
+        assert_eq!(classify("npm", &args(&["run", "typecheck"])), Permission::Safe);
+        assert_eq!(classify("cargo", &args(&["test"])), Permission::Safe);
+        assert_eq!(classify("git", &args(&["status"])), Permission::Safe);
+        assert_eq!(classify("pytest", &args(&["tests"])), Permission::Safe);
+    }
+
+    #[test]
+    fn classifies_destructive_work_for_confirmation() {
+        assert_eq!(classify("rm", &args(&["-rf", "dist"])), Permission::Confirm);
+        assert_eq!(classify("git", &args(&["reset", "--hard"])), Permission::Confirm);
+        assert_eq!(classify("git", &args(&["push", "--force"])), Permission::Confirm);
+        assert_eq!(classify("npm", &args(&["install"])), Permission::Confirm);
+        assert_eq!(classify("npm", &args(&["run", "migrate"])), Permission::Confirm);
+        assert_eq!(classify("node", &args(&["script.js"])), Permission::Confirm);
+    }
+
+    #[test]
+    fn refuses_confirmation_commands_until_approved() {
+        let root = Path::new(".");
+        let refusal = run(root, None, "rm -rf dist", false, None).unwrap_err();
+        assert!(refusal.contains("needs your approval"), "{refusal}");
+        let refusal = run(root, None, "git reset --hard", false, None).unwrap_err();
+        assert!(refusal.contains("needs your approval"), "{refusal}");
     }
 }

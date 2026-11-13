@@ -505,7 +505,6 @@ export function SettingsDialog() {
               item.id === active?.id ? { ...item, ...patch } : item,
             ),
           });
-
         return (
           <>
             <h2 className="settings__section-title">AI providers</h2>
@@ -559,11 +558,49 @@ export function SettingsDialog() {
                 />
               </Row>
             </div>
+            <div className="settings__group">
+              <Row
+                label="Agent commands"
+                hint="Let the agent run tests and builds in the terminal. Destructive commands still ask first."
+              >
+                <Switch
+                  label="Agent commands"
+                  checked={settings.ai.agent.allowCommands}
+                  onChange={(value) =>
+                    setAi({ agent: { ...settings.ai.agent, allowCommands: value } })
+                  }
+                />
+              </Row>
+              <Row
+                label="Agent step limit"
+                hint="How many model turns one agent run may take before it stops."
+              >
+                <input
+                  className="input"
+                  style={{ width: 80 }}
+                  type="number"
+                  min={1}
+                  max={40}
+                  value={settings.ai.agent.maxSteps}
+                  onChange={(event) =>
+                    setAi({
+                      agent: {
+                        ...settings.ai.agent,
+                        maxSteps: Math.max(1, Math.min(40, Number(event.target.value) || 1)),
+                      },
+                    })
+                  }
+                />
+              </Row>
+            </div>
             <ProviderManager
               providers={settings.ai.providers}
               activeId={active?.id ?? ""}
               onChange={(providers, nextActive) =>
-                setAi(nextActive ? { providers, activeProvider: nextActive } : { providers })
+                setAi({
+                  providers,
+                  ...(nextActive ? { activeProvider: nextActive } : {}),
+                })
               }
             />
             <div className="settings__card">
@@ -854,7 +891,7 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "0.1.0"}</span>
+                  <span className="chip mono">{info?.version ?? "0.2.0"}</span>
                 </div>
               </div>
               <div className="settings__row">

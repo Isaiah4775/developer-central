@@ -21,6 +21,13 @@ export interface SearchHit {
   dir: string;
 }
 
+/** One matching line from the agent's content search. */
+export interface ContentHit {
+  path: string;
+  line: number;
+  text: string;
+}
+
 export interface GitInfo {
   isRepo: boolean;
   branch: string | null;
@@ -92,11 +99,20 @@ export interface AiProviderConfig {
   maxTokens: number;
 }
 
+/** Limits and permissions for the Stage 4 coding agent. */
+export interface AgentSettings {
+  /** Upper bound on model turns in one run. */
+  maxSteps: number;
+  /** Allow the agent to run commands at all (tests, builds, reads). */
+  allowCommands: boolean;
+}
+
 export interface AiSettings {
   enabled: boolean;
   activeProvider: string;
   systemPrompt: string;
   providers: AiProviderConfig[];
+  agent: AgentSettings;
   /** Let the assistant propose whole-file edits the user reviews before applying. */
   allowEdits: boolean;
   /** Legacy Stage 1 inline key; migrated to the OS keychain on first launch. */

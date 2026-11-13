@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { AgentActivity } from "@/components/ai/AgentActivity";
 import { MarkdownView } from "@/components/ai/MarkdownView";
 import { Icon } from "@/components/ui/Icon";
 import { assembleContext, describeContext } from "@/lib/ai/context";
 import { costOf, formatTokens, formatUsd } from "@/lib/ai/cost";
 import { resolveProvider } from "@/lib/ai/providers";
+import { isAgentBusy, useAgentStore } from "@/state/agentStore";
 import { useAiStore } from "@/state/aiStore";
 import { useAppStore } from "@/state/store";
 import type { ChatMessage } from "@/types";
@@ -92,6 +94,8 @@ function Message({
 
 export function AiPanel() {
   const ai = useAiStore();
+  const agent = useAgentStore();
+  const agentBusy = isAgentBusy(agent.status);
   const providers = useAppStore((state) => state.settings.ai.providers);
   const activeProviderId = useAppStore((state) => state.settings.ai.activeProvider);
   const aiEnabled = useAppStore((state) => state.settings.ai.enabled);
@@ -107,12 +111,16 @@ export function AiPanel() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
 
-  const provider = resolveProvider(providers, activeProviderId);
+  const enabledProviders = providers.filter((item) => item.enabled);
+  const defaultTarget = resolveProvider(providers, activeProviderId);
+  const selectedId = enabledProviders.some((item) => item.id === activeProviderId)
+    ? activeProviderId
+    : (enabledProviders[0]?.id ?? "");
   const conversation = ai.conversations.find((item) => item.id === ai.activeId) ?? null;
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
   const built = assembleContext(ai.context, tabs, activeTab, ai.projectFiles);
   const messages = conversation?.messages ?? [];
-  const sessionCost = costOf(ai.usage.total, provider);
+  const sessionCost = costOf(ai.usage.total, defaultTarget);
 
   // "Whole project" reads the tree lazily, the first time it is attached.
   const projectAttached = ai.context.project !== false;
@@ -128,13 +136,23 @@ export function AiPanel() {
   useEffect(() => {
     const node = transcript.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [ai.streamText, ai.streaming, messages.length]);
+  }, [ai.streamText, ai.streaming, agent.steps.length, messages.length]);
 
   const submit = async (): Promise<void> => {
     const text = draft.trim();
-    if (!text || ai.streaming) return;
+    if (!text || ai.streaming || agentBusy) return;
     setDraft("");
-    await ai.send(text);
+    if (agent.enabled) await agent.start(text);
+    else await ai.send(text);
+  };
+
+  /** Choosing a model is a plain setting, not a routing decision. */
+  const setModel = (id: string): void => {
+    if (!id) return;
+    updateSettings((current) => ({
+      ...current,
+      ai: { ...current.ai, activeProvider: id },
+    }));
   };
 
   return (
@@ -142,24 +160,7 @@ export function AiPanel() {
       <div className="ai__header">
         <Icon name="sparkles" size={13} />
         <span className="ai__title">AI</span>
-        <select
-          className="ai__select"
-          aria-label="Provider"
-          value={provider?.id ?? ""}
-          disabled={providers.length === 0}
-          onChange={(event) =>
-            updateSettings((current) => ({
-              ...current,
-              ai: { ...current.ai, activeProvider: event.target.value },
-            }))
-          }
-        >
-          {providers.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
-        </select>
+        <span className="spacer" />
         <button
           className="icon-button"
           onClick={() => setHistoryOpen((open) => !open)}
@@ -189,6 +190,37 @@ export function AiPanel() {
           <Icon name="close" size={14} />
         </button>
       </div>
+
+      <div className="ai-model">
+        <label className="ai-model__label" htmlFor="ai-model-pick">
+          Model
+        </label>
+        <select
+          id="ai-model-pick"
+          className="ai__select ai-model__select"
+          value={selectedId}
+          disabled={enabledProviders.length === 0}
+          onChange={(event) => setModel(event.target.value)}
+          title="You choose the model for every request"
+        >
+          {enabledProviders.length === 0 ? <option value="">No enabled provider</option> : null}
+          {enabledProviders.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label} · {item.model}
+            </option>
+          ))}
+        </select>
+        <button
+          className={`ai-mode ai-mode--agent ${agent.enabled ? "ai-mode--active" : ""}`.trim()}
+          aria-pressed={agent.enabled}
+          title="Agent mode: inspect the project, edit files and run tests with your approval"
+          onClick={() => agent.setEnabled(!agent.enabled)}
+        >
+          Agent
+        </button>
+      </div>
+
+      <AgentActivity />
 
       {historyOpen ? (
         <div className="ai__history" role="group" aria-label="Saved conversations">
@@ -229,16 +261,16 @@ export function AiPanel() {
         {messages.length === 0 && !ai.streaming && !ai.streamText ? (
           <div className="ai__empty">
             <span className="ai__empty-title">
-              {provider ? "Ask about this code" : "No provider configured"}
+              {defaultTarget ? "Ask about this code" : "No provider configured"}
             </span>
             <p>
-              {provider
+              {defaultTarget
                 ? allowEdits
                   ? "Attach context below, then ask a question — or ask for a change and review the diff before it touches disk."
-                  : "Attach context below, then ask a question. Replies stream from the provider you picked."
-                : "Add a provider and save its key in Settings → AI providers."}
+                  : "Attach context below, then ask a question. Replies stream from the selected model."
+                : "Add a provider, enable it and save its key in Settings → AI providers."}
             </p>
-            {!provider || !aiEnabled ? (
+            {!defaultTarget || !aiEnabled ? (
               <button className="btn btn--sm" onClick={() => setSettingsOpen(true)}>
                 Open AI settings
               </button>
@@ -327,11 +359,19 @@ export function AiPanel() {
             }
           }}
           placeholder={
-            provider ? "Ask about this project…  (⏎ send, ⇧⏎ newline)" : "Add a provider first"
+            agent.enabled
+              ? agentBusy
+                ? "Agent working — press Stop to end the run"
+                : defaultTarget
+                  ? "Describe a task for the agent…  (⏎ start)"
+                  : "Add and enable a provider first"
+              : defaultTarget
+                ? "Ask about this project…  (⏎ send, ⇧⏎ newline)"
+                : "Add and enable a provider first"
           }
           rows={3}
           spellCheck={false}
-          aria-label="Message the assistant"
+          aria-label={agent.enabled ? "Task for the agent" : "Message the assistant"}
         />
         <div className="ai-input__actions">
           <span className="ai-input__usage">
@@ -346,9 +386,9 @@ export function AiPanel() {
             <button
               className="btn btn--sm btn--primary"
               onClick={() => void submit()}
-              disabled={!draft.trim() || !provider}
+              disabled={!draft.trim() || !defaultTarget || agentBusy}
             >
-              Send
+              {agentBusy ? "Working…" : agent.enabled ? "Run agent" : "Send"}
             </button>
           )}
         </div>

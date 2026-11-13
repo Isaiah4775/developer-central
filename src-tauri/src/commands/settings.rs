@@ -70,11 +70,32 @@ fn default_true() -> bool {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+pub struct AgentSettings {
+    /// Upper bound on model turns in one agent run.
+    pub max_steps: u32,
+    /// Allow the agent to run commands at all (reads, tests and builds).
+    pub allow_commands: bool,
+}
+
+impl Default for AgentSettings {
+    fn default() -> Self {
+        Self {
+            max_steps: 12,
+            allow_commands: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AiSettings {
     pub enabled: bool,
     pub active_provider: String,
     pub system_prompt: String,
     pub providers: Vec<AiProviderConfig>,
+    /// Bounds and permissions for the Stage 4 coding agent.
+    #[serde(default)]
+    pub agent: AgentSettings,
     /// Let the assistant propose file edits the user reviews before applying.
     #[serde(default = "default_true")]
     pub allow_edits: bool,
@@ -226,6 +247,7 @@ impl Default for AiSettings {
             active_provider: "openai".into(),
             system_prompt: String::new(),
             providers: default_providers(),
+            agent: AgentSettings::default(),
             allow_edits: true,
             api_key: String::new(),
         }
@@ -316,6 +338,14 @@ mod tests {
             assert!(provider.max_tokens >= 64);
         }
         assert!(settings.ai.allow_edits);
+    }
+
+    #[test]
+    fn older_settings_without_agent_fields_still_load() {
+        let raw = r#"{"ai":{"enabled":true,"activeProvider":"openai"}}"#;
+        let parsed: Settings = serde_json::from_str(raw).unwrap();
+        assert_eq!(parsed.ai.agent.max_steps, 12);
+        assert!(parsed.ai.agent.allow_commands);
     }
 
     #[test]

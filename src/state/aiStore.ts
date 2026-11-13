@@ -1,11 +1,14 @@
 /**
  * AI workspace state: conversations, streaming transcript, context and usage.
  *
- * Every provider request goes through here, which is why the UI never needs to
- * know which vendor answered — it renders text, tokens and cost the same way.
+ * There is no router here by design: the model is whatever the user picked in
+ * the panel. This module's only job is to turn that choice into a streamed
+ * request and record what came back.
  */
 import { create } from "zustand";
-import { getActiveEditorView } from "@/editor/bridge";import { assembleContext,
+import { getActiveEditorView } from "@/editor/bridge";
+import {
+  assembleContext,
   DEFAULT_CONTEXT,
   type ContextOptions,
   type ProjectFile,
@@ -80,12 +83,6 @@ export interface AiChatState {
 
 let activeStream: ai.ActiveStream | null = null;
 
-function currentProvider(): AiProviderConfig | null {
-  const settings = useAppStore.getState().settings;
-  if (settings.ai.providers.length === 0) return null;
-  return resolveProvider(settings.ai.providers, settings.ai.activeProvider);
-}
-
 function systemPromptFor(contextText: string): string {
   const settings = useAppStore.getState().settings;
   const base = settings.ai.systemPrompt.trim();
@@ -104,6 +101,15 @@ function systemPromptFor(contextText: string): string {
 
 const BRIDGE_MISSING =
   "The AI bridge only exists in the desktop app. Launch it with `npm run tauri dev`.";
+
+/**
+ * The model the user picked. `resolveProvider` keeps a disabled or missing
+ * selection usable by falling back to the first enabled provider.
+ */
+export function resolveAgentProvider(): AiProviderConfig | null {
+  const settings = useAppStore.getState().settings;
+  return resolveProvider(settings.ai.providers, settings.ai.activeProvider);
+}
 
 /** Tauri IPC failures surface as internals; say what the user can act on. */
 function friendlyStreamError(message: string): string {
@@ -302,7 +308,15 @@ export const useAiStore = create<AiChatState>((set, get) => ({
     const content = text.trim();
     if (!content || get().streaming) return;
 
-    const provider = currentProvider();
+    const settings = useAppStore.getState().settings;
+    if (!settings.ai.enabled) {
+      set({
+        streaming: false,
+        streamError: "The AI assistant is turned off. Enable it in Settings → AI providers.",
+      });
+      return;
+    }
+    const provider = resolveProvider(settings.ai.providers, settings.ai.activeProvider);
     if (!provider) {
       set({ streamError: "Add and enable a provider in Settings → AI providers." });
       return;
@@ -355,6 +369,7 @@ export const useAiStore = create<AiChatState>((set, get) => ({
       }));
     }
 
+    set({ streamError: null });
     startTurn(conversationId, provider, built.text);
   },
 
@@ -371,21 +386,24 @@ export const useAiStore = create<AiChatState>((set, get) => ({
     const conversation = state.conversations.find((item) => item.id === state.activeId);
     if (!conversation) return;
 
+    const settings = useAppStore.getState().settings;
+    const provider = resolveProvider(settings.ai.providers, settings.ai.activeProvider);
+    if (!provider) {
+      set({ streamError: "Add and enable a provider in Settings → AI providers." });
+      return;
+    }
+
     const messages = [...conversation.messages];
     while (messages.length > 0 && messages[messages.length - 1].role === "assistant") {
       messages.pop();
     }
     if (messages.length === 0) return;
 
-    const provider = currentProvider();
-    if (!provider) {
-      set({ streamError: "Add and enable a provider in Settings → AI providers." });
-      return;
-    }
-
     set({
       conversations: state.conversations.map((item) =>
-        item.id === conversation.id ? { ...item, messages } : item,
+        item.id === conversation.id
+          ? { ...item, providerId: provider.id, model: provider.model, messages }
+          : item,
       ),
       streamError: null,
     });

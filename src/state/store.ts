@@ -9,6 +9,7 @@ import { confirmDialog, promptDialog } from "@/state/dialogs";
 import type {
   AccentName,
   AppInfo,
+  CommandOutput,
   EditorTab,
   FileEntry,
   GitInfo,
@@ -66,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
     activeProvider: "openai",
     systemPrompt: "",
     providers: defaultProviders(),
+    agent: { maxSteps: 12, allowCommands: true },
     allowEdits: true,
     apiKey: "",
   },
@@ -219,7 +221,10 @@ export interface AppStore {
   openPalette: (mode?: "commands" | "files") => void;
   closePalette: () => void;
 
-  runTerminal: (command: string) => Promise<void>;
+  runTerminal: (
+    command: string,
+    options?: { approved?: boolean; timeoutSecs?: number },
+  ) => Promise<CommandOutput | null>;
   clearTerminal: () => void;
   setTerminalCwd: (path: string) => void;
 
@@ -327,6 +332,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
           providers: settings.ai.providers.length
             ? settings.ai.providers
             : DEFAULT_SETTINGS.ai.providers,
+          agent: {
+            ...DEFAULT_SETTINGS.ai.agent,
+            ...(settings.ai.agent ?? {}),
+          },
         },
         recentProjects: recent,
       };
@@ -860,9 +869,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ paletteOpen: false });
   },
 
-  async runTerminal(command) {
+  async runTerminal(command, options) {
     const trimmed = command.trim();
-    if (!trimmed) return;
+    if (!trimmed) return null;
 
     set((state) => ({
       terminalHistory: [...state.terminalHistory, trimmed].slice(-100),
@@ -888,11 +897,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const target = (cdMatch[1] ?? "").trim();
       if (target.startsWith("/")) {
         appendNotice("cd only accepts paths inside the open project.");
-        return;
+        return null;
       }
       if (target === "~") {
         appendNotice("cd ~ would leave the project sandbox.");
-        return;
+        return null;
       }
       const next = normalizeProjectPath(get().terminalCwd, target);
       try {
@@ -902,12 +911,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
       } catch (error) {
         appendNotice(backend.errorMessage(error));
       }
-      return;
+      return null;
     }
 
     if (trimmed === "clear") {
       get().clearTerminal();
-      return;
+      return null;
     }
     if (trimmed === "help") {
       set((state) => ({
@@ -916,15 +925,38 @@ export const useAppStore = create<AppStore>((set, get) => ({
           {
             id: nextId("line"),
             kind: "notice",
-            text: "Stage 1 runs commands without a shell: no pipes, redirection, globs or absolute paths. Supported: ls, pwd, echo, cat, head, tail, wc, file, stat, date, whoami, uname, git status|branch|log|diff|show|rev-parse, and `node --version` style probes. Built-ins: help, clear, cd <dir>.",
+            text: "Commands run without a shell: one at a time, no pipes, redirection, globs or absolute paths. Read-only tools, tests and builds run directly. Destructive commands (rm, git reset, npm install, interpreters) ask for approval first and are never hidden. Built-ins: help, clear, cd <dir>.",
           },
         ],
       }));
-      return;
+      return null;
     }
 
+    const attempt = (approved: boolean) =>
+      backend.runCommand(trimmed, get().terminalCwd || undefined, {
+        approved,
+        timeoutSecs: options?.timeoutSecs,
+      });
+
     try {
-      const result = await backend.runCommand(trimmed, get().terminalCwd || undefined);
+      let result: CommandOutput;
+      try {
+        result = await attempt(options?.approved ?? false);
+      } catch (error) {
+        const message = backend.errorMessage(error);
+        if (!/needs your approval/i.test(message)) throw error;
+        const approved = await confirmDialog({
+          title: "Run this command?",
+          message: `${trimmed}\n\nThis command can change or delete project files.`,
+          confirmLabel: "Run command",
+          danger: true,
+        });
+        if (!approved) {
+          appendNotice("Command cancelled.");
+          return null;
+        }
+        result = await attempt(true);
+      }
       const lines: TerminalLine[] = [];
       if (result.stdout.trim()) {
         lines.push({
@@ -950,6 +982,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         result.code === 0 ? "info" : "warn",
         `$ ${trimmed} → exit ${result.code}`,
       );
+      return result;
     } catch (error) {
       set((state) => ({
         terminalLines: [
@@ -957,6 +990,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           { id: nextId("line"), kind: "stderr", text: backend.errorMessage(error) },
         ],
       }));
+      return null;
     }
   },
 

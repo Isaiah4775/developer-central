@@ -91,6 +91,7 @@ pub fn run() {
             commands::project::current_project,
             commands::project::list_directory,
             commands::project::search_files,
+            commands::project::search_project,
             commands::project::project_snapshot,
             commands::project::git_status,
             commands::filesystem::read_text_file,

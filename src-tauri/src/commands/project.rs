@@ -281,6 +281,91 @@ pub fn search_files(state: State<'_, AppState>, query: String) -> CmdResult<Vec<
     Ok(results)
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentHit {
+    pub path: String,
+    pub line: u32,
+    pub text: String,
+}
+
+/// Bounds for content search: the agent wants a line to look at, not the whole
+/// codebase, so a large repository cannot stall the UI or flood the model.
+const SEARCH_MAX_FILE: u64 = 512 * 1024;
+const SEARCH_MAX_FILES: usize = 4_000;
+const SEARCH_MAX_HITS: usize = 60;
+
+fn search_dir(
+    dir: &Path,
+    root: &Path,
+    needle: &str,
+    hits: &mut Vec<ContentHit>,
+    visited: &mut usize,
+    depth: usize,
+) {
+    if depth > 12 || *visited >= SEARCH_MAX_FILES || hits.len() >= SEARCH_MAX_HITS {
+        return;
+    }
+    let Ok(reader) = fs::read_dir(dir) else {
+        return;
+    };
+
+    for item in reader.flatten() {
+        if *visited >= SEARCH_MAX_FILES || hits.len() >= SEARCH_MAX_HITS {
+            return;
+        }
+        let path = item.path();
+        let name = item.file_name().to_string_lossy().to_string();
+        if is_ignored(&name) {
+            continue;
+        }
+        let Ok(metadata) = fs::metadata(&path) else {
+            continue;
+        };
+        if metadata.is_dir() {
+            search_dir(&path, root, needle, hits, visited, depth + 1);
+            continue;
+        }
+        if metadata.len() > SEARCH_MAX_FILE {
+            continue;
+        }
+        *visited += 1;
+        let Ok(content) = fs::read_to_string(&path) else {
+            continue;
+        };
+        if content.contains('\0') {
+            continue;
+        }
+        for (index, line) in content.lines().enumerate() {
+            if hits.len() >= SEARCH_MAX_HITS {
+                return;
+            }
+            if line.to_lowercase().contains(needle) {
+                hits.push(ContentHit {
+                    path: paths::relative(root, &path),
+                    line: (index + 1) as u32,
+                    text: line.trim().chars().take(240).collect(),
+                });
+            }
+        }
+    }
+}
+
+/// Case-insensitive content search across the project. `search_files` only
+/// matches names; an agent needs to find where something is used.
+#[tauri::command]
+pub fn search_project(state: State<'_, AppState>, query: String) -> CmdResult<Vec<ContentHit>> {
+    let root = state.require_root()?;
+    let needle = query.trim().to_lowercase();
+    if needle.len() < 2 {
+        return Err("Search needs at least two characters".into());
+    }
+    let mut hits = Vec::new();
+    let mut visited = 0usize;
+    search_dir(&root, &root, &needle, &mut hits, &mut visited, 0);
+    Ok(hits)
+}
+
 #[tauri::command]
 pub fn git_status(state: State<'_, AppState>) -> CmdResult<GitInfo> {
     let root = state.require_root()?;
