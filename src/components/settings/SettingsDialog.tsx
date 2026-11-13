@@ -545,6 +545,7 @@ export function SettingsDialog() {
                 />
               </Row>
             </div>
+            <h3 className="settings__subhead">Agent</h3>
             <div className="settings__group">
               <Row
                 label="Agent commands"

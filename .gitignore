@@ -25,3 +25,5 @@ src-tauri/gen/
 
 # Local screenshots captured while working
 preview-*.png
+
+screenshot-*.png
