@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { revealRow } from "@/components/explorer/reveal";
 import { Icon } from "@/components/ui/Icon";
 import { useAppStore } from "@/state/store";
 import type { FileEntry } from "@/types";
@@ -11,7 +12,7 @@ interface TreeNodeProps {
 
 /** Move focus between the currently visible rows of the tree. */
 function moveFocus(row: HTMLElement, key: string): void {
-  const container = row.closest(".tree");
+  const container = row.closest<HTMLElement>(".tree");
   if (!container) return;
 
   const rows = Array.from(container.querySelectorAll<HTMLElement>(".tree-row"));
@@ -28,7 +29,7 @@ function moveFocus(row: HTMLElement, key: string): void {
   if (!target) return;
   target.focus();
   // Focus alone can leave the row under the fold when the tree clips its list.
-  target.scrollIntoView({ block: "nearest" });
+  revealRow(container, target);
 }
 
 /** One explorer row. Directories load their children lazily and stay cached. */
@@ -69,6 +70,11 @@ export function TreeNode({ entry, depth, onContextMenu }: TreeNodeProps) {
         className={`tree-row ${selected ? "tree-row--selected" : ""}`.trim()}
         style={{ paddingLeft: 4 + depth * 13 }}
         onClick={handleActivate}
+        onMouseDown={(event) => {
+          // WebKit does not focus a tabindex="-1" row on click, and the tree's
+          // keyboard handling depends on the row holding focus.
+          event.currentTarget.focus();
+        }}
         onContextMenu={(event) => {
           event.preventDefault();
           onContextMenu(entry, event);

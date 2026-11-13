@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { TreeNode } from "@/components/explorer/TreeNode";
+import { revealRow } from "@/components/explorer/reveal";
 import { Icon } from "@/components/ui/Icon";
 import { promptDialog } from "@/state/dialogs";
 import { useAppStore } from "@/state/store";
@@ -153,8 +154,23 @@ export function Explorer() {
           const tree = event.currentTarget;
           if (event.key === "PageDown" || event.key === "PageUp") {
             event.preventDefault();
-            const step = Math.round(tree.clientHeight * 0.9);
-            tree.scrollBy({ top: event.key === "PageDown" ? step : -step });
+            const rows = Array.from(tree.querySelectorAll<HTMLElement>(".tree-row"));
+            const current = document.activeElement;
+            const index = current instanceof HTMLElement ? rows.indexOf(current) : -1;
+            if (index === -1) {
+              // No row focused yet: scroll the list without claiming selection.
+              const step = Math.round(tree.clientHeight * 0.9);
+              tree.scrollBy({ top: event.key === "PageDown" ? step : -step });
+              return;
+            }
+            // Move the focus by a page so the ring never scrolls out of sight.
+            const rowHeight = rows[0]?.getBoundingClientRect().height || 24;
+            const perPage = Math.max(1, Math.floor(tree.clientHeight / rowHeight) - 1);
+            const delta = event.key === "PageDown" ? perPage : -perPage;
+            const next = rows[Math.min(rows.length - 1, Math.max(0, index + delta))];
+            if (!next) return;
+            next.focus();
+            revealRow(tree, next);
             return;
           }
           if (event.target !== tree) return;
@@ -162,8 +178,9 @@ export function Explorer() {
           event.preventDefault();
           const rows = tree.querySelectorAll<HTMLElement>(".tree-row");
           const row = event.key === "End" ? rows[rows.length - 1] : rows[0];
-          row?.focus();
-          row?.scrollIntoView({ block: "nearest" });
+          if (!row) return;
+          row.focus();
+          revealRow(tree, row);
         }}
       >
         {rootEntries && rootEntries.length === 0 ? (
