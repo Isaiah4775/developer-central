@@ -92,7 +92,16 @@ export function AgentActivity() {
           <button className="btn btn--sm btn--danger" onClick={agent.stop} title="Stop the agent">
             Stop
           </button>
-        ) : null}
+        ) : (
+          <button
+            className="icon-button agent__close"
+            onClick={agent.reset}
+            title="Dismiss this run"
+            aria-label="Dismiss agent activity"
+          >
+            <Icon name="close" size={13} />
+          </button>
+        )}
       </header>
 
       {agent.task ? <p className="agent__task">{agent.task}</p> : null}

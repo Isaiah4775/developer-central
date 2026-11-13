@@ -72,6 +72,7 @@ interface AgentState {
 
   setEnabled: (enabled: boolean) => void;
   start: (task: string) => Promise<void>;
+  reset: () => void;
   stop: () => void;
   approve: () => void;
   reject: () => void;
@@ -385,6 +386,25 @@ export const useAgentStore = create<AgentState>((set, get) => ({
 
   setEnabled(enabled) {
     set({ enabled });
+  },
+
+  /** Clear the finished run so its task, steps and files leave the chat. */
+  reset() {
+    cancelled = true;
+    void stream?.stop();
+    stream = null;
+    if (approveResolve) settleApproval(false);
+    lastCommand = null;
+    set({
+      status: "idle",
+      task: "",
+      steps: [],
+      changes: [],
+      narrative: "",
+      error: null,
+      provider: null,
+      approval: null,
+    });
   },
 
   async start(task) {

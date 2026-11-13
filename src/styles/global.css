@@ -3233,3 +3233,12 @@ textarea.input {
 
 
 
+
+/* Leaving the run's summary in place forever clutters the chat; the header
+   carries a dismiss control once the agent is no longer busy. */
+.agent__close {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
