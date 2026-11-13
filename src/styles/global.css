@@ -510,16 +510,16 @@ kbd {
   flex: 1;
   min-height: 0;
   padding: 2px 6px 12px;
-  /* The sidebar clips its content, so the tree has to own the scroll. */
+}
+
+/* The sidebar clips its content, so these two panels own the scrollbar: the
+   project tree, and the welcome panel that replaces it when nothing is open. */
+.tree,
+.explorer--welcome {
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
-}
-
-/* The welcome/recent state has no tree to scroll, so the panel scrolls instead. */
-.explorer--welcome {
-  overflow-y: auto;
-  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 .tree-row {

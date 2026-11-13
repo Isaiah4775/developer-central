@@ -150,10 +150,20 @@ export function Explorer() {
         aria-label="Project files"
         tabIndex={0}
         onKeyDown={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.key !== "ArrowDown" && event.key !== "Home") return;
+          const tree = event.currentTarget;
+          if (event.key === "PageDown" || event.key === "PageUp") {
+            event.preventDefault();
+            const step = Math.round(tree.clientHeight * 0.9);
+            tree.scrollBy({ top: event.key === "PageDown" ? step : -step });
+            return;
+          }
+          if (event.target !== tree) return;
+          if (event.key !== "ArrowDown" && event.key !== "Home" && event.key !== "End") return;
           event.preventDefault();
-          event.currentTarget.querySelector<HTMLElement>(".tree-row")?.focus();
+          const rows = tree.querySelectorAll<HTMLElement>(".tree-row");
+          const row = event.key === "End" ? rows[rows.length - 1] : rows[0];
+          row?.focus();
+          row?.scrollIntoView({ block: "nearest" });
         }}
       >
         {rootEntries && rootEntries.length === 0 ? (

@@ -1,6 +1,6 @@
 [package]
 name = "dev-command-center"
-version = "0.4.3"
+version = "0.4.4"
 description = "Premium desktop AI developer command center"
 authors = ["Dev Command Center"]
 edition = "2021"

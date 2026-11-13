@@ -24,7 +24,11 @@ function moveFocus(row: HTMLElement, key: string): void {
   else if (key === "Home") next = 0;
   else if (key === "End") next = rows.length - 1;
 
-  rows[next]?.focus();
+  const target = rows[next];
+  if (!target) return;
+  target.focus();
+  // Focus alone can leave the row under the fold when the tree clips its list.
+  target.scrollIntoView({ block: "nearest" });
 }
 
 /** One explorer row. Directories load their children lazily and stay cached. */
