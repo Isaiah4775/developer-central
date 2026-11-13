@@ -8,7 +8,10 @@ export function TitleBar() {
   const git = useAppStore((state) => state.git);
   const panelVisible = useAppStore((state) => state.panelVisible);
   const aiVisible = useAppStore((state) => state.aiVisible);
+  const chatFullscreen = useAppStore((state) => state.chatFullscreen);
   const toggleAi = useAppStore((state) => state.toggleAi);
+  const setAiOpen = useAppStore((state) => state.setAiOpen);
+  const showPanel = useAppStore((state) => state.showPanel);
   const theme = useAppStore((state) => state.settings.theme);
 
   const togglePanel = useAppStore((state) => state.togglePanel);
@@ -46,7 +49,7 @@ export function TitleBar() {
         </button>
         <button
           className={`nav-item ${aiVisible ? "nav-item--active" : ""}`.trim()}
-          onClick={toggleAi}
+          onClick={() => (chatFullscreen ? setAiOpen(true) : toggleAi())}
           aria-pressed={aiVisible}
           title={`AI workspace (${isMac ? "⌘⇧A" : "Ctrl+Shift+A"})`}
         >
@@ -55,7 +58,7 @@ export function TitleBar() {
         </button>
         <button
           className={`nav-item ${panelVisible ? "nav-item--active" : ""}`.trim()}
-          onClick={togglePanel}
+          onClick={() => (chatFullscreen ? showPanel("terminal") : togglePanel())}
         >
           <Icon name="terminal" size={14} />
           Terminal

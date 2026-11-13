@@ -821,18 +821,20 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   setAiOpen(open) {
-    set({ aiVisible: open });
+    // Taking the panel over the workspace means leaving the full-area chat behind.
+    set({ aiVisible: open, chatFullscreen: open ? false : get().chatFullscreen });
     persistLayout({ ...pickLayout(get()), aiVisible: open });
   },
 
   toggleAi() {
     const aiVisible = !get().aiVisible;
-    set({ aiVisible });
+    set({ aiVisible, chatFullscreen: false });
     persistLayout({ ...pickLayout(get()), aiVisible });
   },
 
   setChatFullscreen(open) {
-    set({ chatFullscreen: open });
+    // The full-area chat is the AI surface, so the header must show it as open.
+    set(open ? { chatFullscreen: true, aiVisible: true } : { chatFullscreen: false });
   },
 
   toggleChatFullscreen() {
@@ -849,6 +851,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set((state) => ({
       panelView: view,
       panelVisible: true,
+      chatFullscreen: false,
       terminalFocusToken:
         view === "terminal" ? state.terminalFocusToken + 1 : state.terminalFocusToken,
     }));
@@ -859,6 +862,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const panelVisible = !get().panelVisible;
     set((state) => ({
       panelVisible,
+      chatFullscreen: false,
       terminalFocusToken:
         panelVisible && state.panelView === "terminal"
           ? state.terminalFocusToken + 1
