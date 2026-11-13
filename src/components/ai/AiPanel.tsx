@@ -92,7 +92,12 @@ function Message({
   );
 }
 
-export function AiPanel() {
+/**
+ * The chat surface. It renders whatever conversation is active, and its stream
+ * state comes from that conversation's own run, so chats keep streaming while
+ * you work in another one.
+ */
+export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" }) {
   const ai = useAiStore();
   const agent = useAgentStore();
   const agentBusy = isAgentBusy(agent.status);
@@ -106,6 +111,7 @@ export function AiPanel() {
   const project = useAppStore((state) => state.project);
   const setAiOpen = useAppStore((state) => state.setAiOpen);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
+  const toggleChatFullscreen = useAppStore((state) => state.toggleChatFullscreen);
 
   const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -117,6 +123,12 @@ export function AiPanel() {
     ? activeProviderId
     : (enabledProviders[0]?.id ?? "");
   const conversation = ai.conversations.find((item) => item.id === ai.activeId) ?? null;
+  const run = conversation ? (ai.runs[conversation.id] ?? null) : null;
+  const streaming = run?.streaming ?? false;
+  const streamText = run?.text ?? "";
+  const streamError = run?.error ?? ai.sendError;
+  const running = ai.conversations.filter((item) => ai.runs[item.id]?.streaming).length;
+
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
   const built = assembleContext(ai.context, tabs, activeTab, ai.projectFiles);
   const messages = conversation?.messages ?? [];
@@ -136,11 +148,11 @@ export function AiPanel() {
   useEffect(() => {
     const node = transcript.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [ai.streamText, ai.streaming, agent.steps.length, messages.length]);
+  }, [streamText, streaming, agent.steps.length, messages.length]);
 
   const submit = async (): Promise<void> => {
     const text = draft.trim();
-    if (!text || ai.streaming || agentBusy) return;
+    if (!text || streaming || agentBusy) return;
     setDraft("");
     if (agent.enabled) await agent.start(text);
     else await ai.send(text);
@@ -156,20 +168,49 @@ export function AiPanel() {
   };
 
   return (
-    <section className="ai" aria-label="AI workspace">
+    <section
+      className={`ai ${variant === "full" ? "ai--full" : ""}`.trim()}
+      aria-label="AI workspace"
+    >
       <div className="ai__header">
         <Icon name="sparkles" size={13} />
         <span className="ai__title">AI</span>
+        {running > 0 ? (
+          <span className="ai__running" title={`${running} chat(s) streaming`}>
+            {running} running
+          </span>
+        ) : null}
         <span className="spacer" />
-        <button
-          className="icon-button"
-          onClick={() => setHistoryOpen((open) => !open)}
-          aria-label="Conversations"
-          aria-expanded={historyOpen}
-          title="Conversations"
-        >
-          <Icon name="panel-left" size={14} />
-        </button>
+        {variant === "full" ? (
+          <button
+            className="icon-button"
+            onClick={toggleChatFullscreen}
+            aria-label="Dock chats to the side"
+            title="Dock chats to the side"
+          >
+            <Icon name="panel-left" size={14} />
+          </button>
+        ) : (
+          <>
+            <button
+              className="icon-button"
+              onClick={() => setHistoryOpen((open) => !open)}
+              aria-label="Conversations"
+              aria-expanded={historyOpen}
+              title="Conversations"
+            >
+              <Icon name="panel-left" size={14} />
+            </button>
+            <button
+              className="icon-button"
+              onClick={toggleChatFullscreen}
+              aria-label="Open chats in the main area"
+              title="Open chats in the main area"
+            >
+              <Icon name="box" size={14} />
+            </button>
+          </>
+        )}
         <button
           className="icon-button"
           onClick={() => {
@@ -181,14 +222,16 @@ export function AiPanel() {
         >
           <Icon name="plus" size={14} />
         </button>
-        <button
-          className="icon-button"
-          onClick={() => setAiOpen(false)}
-          aria-label="Close AI workspace"
-          title="Close AI workspace"
-        >
-          <Icon name="close" size={14} />
-        </button>
+        {variant === "docked" ? (
+          <button
+            className="icon-button"
+            onClick={() => setAiOpen(false)}
+            aria-label="Close AI workspace"
+            title="Close AI workspace"
+          >
+            <Icon name="close" size={14} />
+          </button>
+        ) : null}
       </div>
 
       <div className="ai-model">
@@ -222,100 +265,107 @@ export function AiPanel() {
 
       <AgentActivity />
 
-      {historyOpen ? (
+      {historyOpen && variant === "docked" ? (
         <div className="ai__history" role="group" aria-label="Saved conversations">
           {ai.conversations.length === 0 ? (
             <p className="ai__history-empty">No conversations yet.</p>
           ) : (
-            ai.conversations.map((chat) => (
-              <div
-                key={chat.id}
-                className={`ai__history-row ${chat.id === ai.activeId ? "ai__history-row--active" : ""}`.trim()}
-              >
-                <button
-                  className="ai__history-open"
-                  onClick={() => {
-                    ai.openChat(chat.id);
-                    setHistoryOpen(false);
-                  }}
-                  title={chat.title}
+            ai.conversations.map((chat) => {
+              const chatRunning = ai.runs[chat.id]?.streaming;
+              return (
+                <div
+                  key={chat.id}
+                  className={`ai__history-row ${chat.id === ai.activeId ? "ai__history-row--active" : ""}`.trim()}
                 >
-                  <span className="truncate">{chat.title}</span>
-                  <span className="ai__history-model truncate">{chat.model}</span>
-                </button>
-                <button
-                  className="icon-button"
-                  onClick={() => ai.deleteChat(chat.id)}
-                  aria-label={`Delete ${chat.title}`}
-                  title="Delete conversation"
-                >
-                  <Icon name="trash" size={13} />
-                </button>
-              </div>
-            ))
+                  <button
+                    className="ai__history-open"
+                    onClick={() => {
+                      ai.openChat(chat.id);
+                      setHistoryOpen(false);
+                    }}
+                    title={chat.title}
+                  >
+                    <span className="truncate">{chat.title}</span>
+                    <span className="ai__history-model truncate">
+                      {chatRunning ? "streaming…" : chat.model}
+                    </span>
+                  </button>
+                  <button
+                    className="icon-button"
+                    onClick={() => ai.deleteChat(chat.id)}
+                    aria-label={`Delete ${chat.title}`}
+                    title="Delete conversation"
+                  >
+                    <Icon name="trash" size={13} />
+                  </button>
+                </div>
+              );
+            })
           )}
         </div>
       ) : null}
 
       <div className="ai__transcript" ref={transcript}>
-        {messages.length === 0 && !ai.streaming && !ai.streamText ? (
-          <div className="ai__empty">
-            <span className="ai__empty-title">
-              {defaultTarget ? "Ask about this code" : "No provider configured"}
-            </span>
-            <p>
-              {defaultTarget
-                ? allowEdits
-                  ? "Attach context below, then ask a question — or ask for a change and review the diff before it touches disk."
-                  : "Attach context below, then ask a question. Replies stream from the selected model."
-                : "Add a provider, enable it and save its key in Settings → AI providers."}
-            </p>
-            {!defaultTarget || !aiEnabled ? (
-              <button className="btn btn--sm" onClick={() => setSettingsOpen(true)}>
-                Open AI settings
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          messages.map((message, index) => (
-            <Message
-              key={message.id}
-              message={message}
-              canRegenerate={
-                message.role === "assistant" && !ai.streaming && index === messages.length - 1
-              }
-              onRegenerate={() => void ai.retry()}
-            />
-          ))
-        )}
-
-        {ai.streaming ? (
-          <article className="ai-msg ai-msg--assistant">
-            <span className="ai-msg__role">Assistant</span>
-            <div className="ai-msg__body">
-              {ai.streamText ? (
-                <MarkdownView source={ai.streamText} live />
-              ) : (
-                <p className="ai-msg__thinking">Thinking…</p>
-              )}
-              <span className="ai-caret" aria-hidden="true" />
+        <div className="ai__column">
+          {messages.length === 0 && !streaming && !streamText ? (
+            <div className="ai__empty">
+              <span className="ai__empty-title">
+                {defaultTarget ? "Ask about this code" : "No provider configured"}
+              </span>
+              <p>
+                {defaultTarget
+                  ? allowEdits
+                    ? "Attach context below, then ask a question — or ask for a change and review the diff before it touches disk."
+                    : "Attach context below, then ask a question. Replies stream from the selected model."
+                  : "Add a provider, enable it and save its key in Settings → AI providers."}
+              </p>
+              {!defaultTarget || !aiEnabled ? (
+                <button className="btn btn--sm" onClick={() => setSettingsOpen(true)}>
+                  Open AI settings
+                </button>
+              ) : null}
             </div>
-          </article>
-        ) : null}
+          ) : (
+            messages.map((message, index) => (
+              <Message
+                key={message.id}
+                message={message}
+                canRegenerate={
+                  message.role === "assistant" && !streaming && index === messages.length - 1
+                }
+                onRegenerate={() => void ai.retry()}
+              />
+            ))
+          )}
 
-        {ai.streamError ? (
-          <div className="ai__error" role="alert">
-            <Icon name="alert" size={13} />
-            <span>{ai.streamError}</span>
-            <button
-              className="btn btn--sm"
-              onClick={() => void ai.retry()}
-              disabled={messages.length === 0}
-            >
-              Retry
-            </button>
-          </div>
-        ) : null}
+          {streaming ? (
+            <article className="ai-msg ai-msg--assistant">
+              <span className="ai-msg__role">Assistant</span>
+              <div className="ai-msg__body">
+                {streamText ? (
+                  <MarkdownView source={streamText} live />
+                ) : (
+                  <p className="ai-msg__thinking">Thinking…</p>
+                )}
+                <span className="ai-caret" aria-hidden="true" />
+              </div>
+            </article>
+          ) : null}
+
+          {streamError ? (
+            <div className="ai__error" role="alert">
+              <Icon name="alert" size={13} />
+              <span>{streamError}</span>
+              <button
+                className="btn btn--sm"
+                onClick={() => void ai.retry()}
+                disabled={messages.length === 0}
+              >
+                Retry
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <div className="ai-context">
@@ -347,7 +397,7 @@ export function AiPanel() {
         <span className="ai-context__summary">{describeContext(built)}</span>
       </div>
 
-      <div className="ai-input">
+      <div className={`ai-input ${variant === "full" ? "ai-input--full" : ""}`.trim()}>
         <textarea
           className="ai-input__field"
           value={draft}
@@ -378,8 +428,11 @@ export function AiPanel() {
             {formatTokens(ai.usage.total.inputTokens + ai.usage.total.outputTokens)} tokens ·{" "}
             {formatUsd(sessionCost)}
           </span>
-          {ai.streaming ? (
-            <button className="btn btn--sm btn--danger" onClick={() => void ai.stop()}>
+          {streaming ? (
+            <button
+              className="btn btn--sm btn--danger"
+              onClick={() => void ai.stop(conversation?.id)}
+            >
               Stop
             </button>
           ) : (

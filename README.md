@@ -70,6 +70,17 @@ With **Allow file edits** on, the system prompt asks the model for one fenced
 There is still no autonomous agent loop or tool calling: each proposal is a single
 turn the user accepts or ignores.
 
+## Chats
+
+Every conversation owns its own stream, so several chats can run at the same time.
+Starting a reply in one chat never pauses another, switching away does not cancel
+anything, and the header shows how many are streaming.
+
+The chat surface can take the whole workspace instead of sharing it with the
+editor: use the expand control in the AI header, the **AI: expand chats to the
+main area** command (⌥⌘A), or **Dock to side** to return. In the full view a rail
+lists every conversation and marks the ones still streaming.
+
 ## Choosing a model
 
 The AI panel has one model picker, and you are the only thing that decides what it
@@ -261,3 +272,9 @@ Not implemented: agent tool calling and autonomous multi-step loops, semantic co
 indexing, git staging and commits, extensions, automations, and a real PTY. Edits are
 single-turn proposals a human applies. The Problems panel says so plainly rather than
 showing fabricated diagnostics.
+
+## Versioning
+
+Versions are `x.y.z`. A minor change bumps the patch (`0.4.0` → `0.4.1`); a major
+change bumps the minor and resets the patch (`0.4.1` → `0.5.0`). `package.json`,
+`tauri.conf.json`, `Cargo.toml` and the About panel move together.

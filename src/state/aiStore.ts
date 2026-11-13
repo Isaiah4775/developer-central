@@ -1,9 +1,9 @@
 /**
- * AI workspace state: conversations, streaming transcript, context and usage.
+ * AI workspace state: conversations, context, usage and one stream per chat.
  *
- * There is no router here by design: the model is whatever the user picked in
- * the panel. This module's only job is to turn that choice into a streamed
- * request and record what came back.
+ * Each conversation owns its run, so several chats can stream at the same time:
+ * deltas are routed by conversation rather than by whichever chat happens to be
+ * on screen. Switching chats never interrupts a reply.
  */
 import { create } from "zustand";
 import { getActiveEditorView } from "@/editor/bridge";
@@ -33,6 +33,23 @@ interface UsageTotals {
   total: AiUsage;
 }
 
+/** Live state for one conversation's in-flight reply. */
+export interface ChatRun {
+  streaming: boolean;
+  text: string;
+  error: string | null;
+  stopped: boolean;
+  usage: AiUsage | null;
+}
+
+const EMPTY_RUN: ChatRun = {
+  streaming: false,
+  text: "",
+  error: null,
+  stopped: false,
+  usage: null,
+};
+
 let sequence = 0;
 const nextId = (prefix: string): string =>
   `${prefix}-${Date.now().toString(36)}-${(sequence += 1).toString(36)}`;
@@ -61,11 +78,10 @@ export interface AiChatState {
   projectFiles: ProjectFile[];
   projectLoading: boolean;
 
-  streaming: boolean;
-  streamText: string;
-  streamError: string | null;
-  pendingUsage: AiUsage | null;
-  stopRequested: boolean;
+  /** Keyed by conversation id; absent when a chat is idle. */
+  runs: Record<string, ChatRun>;
+  /** Why the last send could not start, if it could not. */
+  sendError: string | null;
   usage: UsageTotals;
 
   bootstrap: () => void;
@@ -77,11 +93,12 @@ export interface AiChatState {
   clearSelection: () => void;
   loadProjectFiles: () => Promise<void>;
   send: (text: string) => Promise<void>;
-  stop: () => Promise<void>;
-  retry: () => Promise<void>;
+  stop: (conversationId?: string) => Promise<void>;
+  retry: (conversationId?: string) => Promise<void>;
 }
 
-let activeStream: ai.ActiveStream | null = null;
+/** Every in-flight stream, keyed by conversation id. */
+const streams = new Map<string, ai.ActiveStream>();
 
 function systemPromptFor(contextText: string): string {
   const settings = useAppStore.getState().settings;
@@ -90,7 +107,7 @@ function systemPromptFor(contextText: string): string {
     base,
     "You are the coding assistant inside a desktop developer command center. Prefer precise, runnable code and keep explanations short.",
   ].filter(Boolean);
-  // The edit protocol is what makes Stage 3 proposals parseable; only offer it
+  // The edit protocol is what makes edit proposals parseable; only offer it
   // when the user has allowed the assistant to propose file changes.
   if (settings.ai.allowEdits !== false) parts.push(EDIT_PROTOCOL);
   if (contextText) {
@@ -109,6 +126,25 @@ const BRIDGE_MISSING =
 export function resolveAgentProvider(): AiProviderConfig | null {
   const settings = useAppStore.getState().settings;
   return resolveProvider(settings.ai.providers, settings.ai.activeProvider);
+}
+
+/** Read one chat's live run, or null when it is idle. */
+export function chatRun(runs: Record<string, ChatRun>, id: string | null): ChatRun | null {
+  if (!id) return null;
+  return runs[id] ?? null;
+}
+
+export function isChatStreaming(runs: Record<string, ChatRun>, id: string | null): boolean {
+  return Boolean(id && runs[id]?.streaming);
+}
+
+function patchRun(id: string, patch: Partial<ChatRun>): void {
+  useAiStore.setState((state) => ({
+    runs: {
+      ...state.runs,
+      [id]: { ...(state.runs[id] ?? EMPTY_RUN), ...patch },
+    },
+  }));
 }
 
 /** Tauri IPC failures surface as internals; say what the user can act on. */
@@ -130,39 +166,43 @@ function startTurn(
   if (!conversation) return;
 
   if (!useAppStore.getState().settings.ai.enabled) {
-    useAiStore.setState({
+    patchRun(conversationId, {
       streaming: false,
-      streamError: "The AI assistant is turned off. Enable it in Settings → AI providers.",
+      error: "The AI assistant is turned off. Enable it in Settings → AI providers.",
     });
     return;
   }
 
   const requestId = nextId("req");
-  useAiStore.setState({
-    streaming: true,
-    streamText: "",
-    streamError: null,
-    pendingUsage: null,
-    stopRequested: false,
-  });
+  patchRun(conversationId, { ...EMPTY_RUN, streaming: true });
 
   if (!backend.isDesktop) {
-    useAiStore.setState({ streaming: false, streamError: BRIDGE_MISSING });
+    patchRun(conversationId, { streaming: false, error: BRIDGE_MISSING });
     return;
   }
 
   try {
-    activeStream = ai.startStream(
+    const stream = ai.startStream(
       requestId,
       ai.payloadFor(provider, conversation.messages, systemPromptFor(contextText)),
       {
         onDelta: (chunk) =>
-          useAiStore.setState((state) => ({ streamText: state.streamText + chunk })),
-        onUsage: (usage) => useAiStore.setState({ pendingUsage: usage }),
+          useAiStore.setState((state) => {
+            const current = state.runs[conversationId] ?? EMPTY_RUN;
+            return {
+              runs: {
+                ...state.runs,
+                [conversationId]: { ...current, text: current.text + chunk },
+              },
+            };
+          }),
+        onUsage: (usage) => patchRun(conversationId, { usage }),
         onDone: () => finalizeTurn(conversationId, provider, null),
-        onError: (message) => finalizeTurn(conversationId, provider, friendlyStreamError(message)),
+        onError: (message) =>
+          finalizeTurn(conversationId, provider, friendlyStreamError(message)),
       },
     );
+    streams.set(conversationId, stream);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     finalizeTurn(conversationId, provider, friendlyStreamError(message));
@@ -175,13 +215,14 @@ function finalizeTurn(
   error: string | null,
 ): void {
   const state = useAiStore.getState();
-  const usage = state.pendingUsage;
-  const stopped = state.stopRequested && !error;
+  const run = state.runs[conversationId] ?? EMPTY_RUN;
+  const usage = run.usage;
+  const stopped = run.stopped && !error;
 
   const message: ChatMessage = {
     id: nextId("msg"),
     role: "assistant",
-    content: state.streamText,
+    content: run.text,
     createdAt: Date.now(),
     usage: usage ?? undefined,
     cost: usage ? costOf(usage, provider) : undefined,
@@ -191,7 +232,11 @@ function finalizeTurn(
 
   const conversations = state.conversations.map((item) =>
     item.id === conversationId
-      ? { ...item, updatedAt: Date.now(), messages: [...item.messages, message].slice(-MAX_MESSAGES) }
+      ? {
+          ...item,
+          updatedAt: Date.now(),
+          messages: [...item.messages, message].slice(-MAX_MESSAGES),
+        }
       : item,
   );
 
@@ -202,18 +247,22 @@ function finalizeTurn(
       }
     : state.usage;
 
+  const runs = { ...state.runs };
+  if (error) {
+    // Keep the failure attached to its chat so it stays visible and retryable.
+    runs[conversationId] = { ...EMPTY_RUN, error };
+  } else {
+    delete runs[conversationId];
+  }
+  streams.delete(conversationId);
+
   writeJson(CHATS_KEY, conversations.slice(0, MAX_CHATS));
   writeJson(USAGE_KEY, usageTotals);
 
-  activeStream = null;
   useAiStore.setState({
     conversations,
     usage: usageTotals,
-    streaming: false,
-    streamText: "",
-    pendingUsage: null,
-    stopRequested: false,
-    streamError: error,
+    runs,
   });
 }
 
@@ -224,11 +273,8 @@ export const useAiStore = create<AiChatState>((set, get) => ({
   projectFiles: [],
   projectLoading: false,
 
-  streaming: false,
-  streamText: "",
-  streamError: null,
-  pendingUsage: null,
-  stopRequested: false,
+  runs: {},
+  sendError: null,
   usage: readJson<UsageTotals>(USAGE_KEY, {
     session: { ...EMPTY_USAGE },
     total: { ...EMPTY_USAGE },
@@ -247,18 +293,25 @@ export const useAiStore = create<AiChatState>((set, get) => ({
   },
 
   newChat() {
-    set({ activeId: null, streamError: null });
+    set({ activeId: null });
   },
 
   openChat(id) {
-    set({ activeId: id, streamError: null });
+    set({ activeId: id });
   },
 
   deleteChat(id) {
+    const stream = streams.get(id);
+    streams.delete(id);
+    void stream?.stop();
+
     const conversations = get().conversations.filter((item) => item.id !== id);
+    const runs = { ...get().runs };
+    delete runs[id];
     writeJson(CHATS_KEY, conversations);
     set({
       conversations,
+      runs,
       activeId: get().activeId === id ? (conversations[0]?.id ?? null) : get().activeId,
     });
   },
@@ -306,19 +359,22 @@ export const useAiStore = create<AiChatState>((set, get) => ({
 
   async send(text) {
     const content = text.trim();
-    if (!content || get().streaming) return;
+    if (!content) return;
+
+    // Only the chat being typed into must be idle; other chats may keep running.
+    const activeId = get().activeId;
+    if (isChatStreaming(get().runs, activeId)) return;
 
     const settings = useAppStore.getState().settings;
     if (!settings.ai.enabled) {
       set({
-        streaming: false,
-        streamError: "The AI assistant is turned off. Enable it in Settings → AI providers.",
+        sendError: "The AI assistant is turned off. Enable it in Settings → AI providers.",
       });
       return;
     }
     const provider = resolveProvider(settings.ai.providers, settings.ai.activeProvider);
     if (!provider) {
-      set({ streamError: "Add and enable a provider in Settings → AI providers." });
+      set({ sendError: "Add and enable a provider in Settings → AI providers." });
       return;
     }
 
@@ -369,27 +425,29 @@ export const useAiStore = create<AiChatState>((set, get) => ({
       }));
     }
 
-    set({ streamError: null });
+    set({ sendError: null });
     startTurn(conversationId, provider, built.text);
   },
 
-  async stop() {
-    if (!get().streaming) return;
-    set({ stopRequested: true });
-    await activeStream?.stop();
+  async stop(conversationId) {
+    const id = conversationId ?? get().activeId;
+    if (!isChatStreaming(get().runs, id)) return;
+    patchRun(id as string, { stopped: true });
+    await streams.get(id as string)?.stop();
   },
 
-  async retry() {
+  async retry(conversationId) {
     const state = get();
-    if (state.streaming) return;
+    const id = conversationId ?? state.activeId;
+    if (!id || isChatStreaming(state.runs, id)) return;
 
-    const conversation = state.conversations.find((item) => item.id === state.activeId);
+    const conversation = state.conversations.find((item) => item.id === id);
     if (!conversation) return;
 
     const settings = useAppStore.getState().settings;
     const provider = resolveProvider(settings.ai.providers, settings.ai.activeProvider);
     if (!provider) {
-      set({ streamError: "Add and enable a provider in Settings → AI providers." });
+      set({ sendError: "Add and enable a provider in Settings → AI providers." });
       return;
     }
 
@@ -405,7 +463,6 @@ export const useAiStore = create<AiChatState>((set, get) => ({
           ? { ...item, providerId: provider.id, model: provider.model, messages }
           : item,
       ),
-      streamError: null,
     });
 
     const app = useAppStore.getState();

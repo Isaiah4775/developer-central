@@ -167,6 +167,7 @@ export interface AppStore {
   panelHeight: number;
 
   aiVisible: boolean;
+  chatFullscreen: boolean;
   aiWidth: number;
 
   settings: Settings;
@@ -214,6 +215,8 @@ export interface AppStore {
   setAiOpen: (open: boolean) => void;
   toggleAi: () => void;
   setAiWidth: (width: number) => void;
+  setChatFullscreen: (open: boolean) => void;
+  toggleChatFullscreen: () => void;
   showPanel: (view: PanelView) => void;
   togglePanel: () => void;
   setPanelHeight: (height: number) => void;
@@ -239,6 +242,7 @@ let settingsTimer: ReturnType<typeof setTimeout> | null = null;
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useAppStore = create<AppStore>((set, get) => ({
+  chatFullscreen: false,
   ready: false,
   runtime: backend.isDesktop ? "desktop" : "browser",
   bootError: null,
@@ -825,6 +829,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const aiVisible = !get().aiVisible;
     set({ aiVisible });
     persistLayout({ ...pickLayout(get()), aiVisible });
+  },
+
+  setChatFullscreen(open) {
+    set({ chatFullscreen: open });
+  },
+
+  toggleChatFullscreen() {
+    set((state) => ({ chatFullscreen: !state.chatFullscreen }));
   },
 
   setAiWidth(width) {

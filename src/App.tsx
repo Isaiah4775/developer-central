@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { AiPanel } from "@/components/ai/AiPanel";
+import { ChatWorkspace } from "@/components/ai/ChatWorkspace";
 import { EditorArea } from "@/components/editor/EditorArea";
 import { EditorTabs } from "@/components/editor/EditorTabs";
 import { StatusBar } from "@/components/layout/StatusBar";
@@ -58,6 +59,7 @@ export default function App() {
   const aiVisible = useAppStore((state) => state.aiVisible);
   const aiWidth = useAppStore((state) => state.aiWidth);
   const setAiWidth = useAppStore((state) => state.setAiWidth);
+  const chatFullscreen = useAppStore((state) => state.chatFullscreen);
 
   useEffect(() => {
     void bootstrap();
@@ -95,7 +97,9 @@ export default function App() {
     <div className="app-shell">
       <TitleBar />
       <div className="workspace">
-        {aiVisible ? (
+        {chatFullscreen ? (
+          <ChatWorkspace />
+        ) : aiVisible ? (
           <SplitPane
             direction="row"
             size={aiWidth}

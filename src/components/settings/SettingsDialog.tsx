@@ -513,6 +513,7 @@ export function SettingsDialog() {
               prices and sampling are stored per provider.
             </p>
             <div className="settings__group">
+              <div className="settings__group-title">Behavior</div>
               <Row
                 label="Enable AI assistant"
                 hint="When off, the workspace refuses to send and says why."
@@ -532,20 +533,6 @@ export function SettingsDialog() {
                   checked={settings.ai.allowEdits !== false}
                   onChange={(value) => setAi({ allowEdits: value })}
                 />
-              </Row>
-              <Row label="Provider" hint="Default provider for new requests.">
-                <select
-                  className="select"
-                  style={{ width: 200 }}
-                  value={active?.id ?? ""}
-                  onChange={(event) => setAi({ activeProvider: event.target.value })}
-                >
-                  {settings.ai.providers.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
               </Row>
               <Row
                 label="Provider enabled"
@@ -593,6 +580,7 @@ export function SettingsDialog() {
                 />
               </Row>
             </div>
+            <h3 className="settings__subhead">Providers</h3>
             <ProviderManager
               providers={settings.ai.providers}
               activeId={active?.id ?? ""}
@@ -604,6 +592,7 @@ export function SettingsDialog() {
               }
             />
             <div className="settings__card">
+              <div className="settings__group-title">Selected provider</div>
               <div className="field">
                 <label className="field__label" htmlFor="ai-label">
                   Name
@@ -629,7 +618,10 @@ export function SettingsDialog() {
                   spellCheck={false}
                   disabled={!active}
                 />
-                <span className="field__hint">Model identifier used by the provider.</span>
+                <span className="field__hint">
+                  Model identifier used by the provider. The Model dropdown in the chat panel
+                  decides which enabled provider answers.
+                </span>
               </div>
               <div className="field">
                 <label className="field__label" htmlFor="ai-base-url">
@@ -891,7 +883,7 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "0.3.0"}</span>
+                  <span className="chip mono">{info?.version ?? "0.4.0"}</span>
                 </div>
               </div>
               <div className="settings__row">

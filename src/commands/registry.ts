@@ -270,10 +270,24 @@ export const COMMANDS: AppCommand[] = [
     },
   },
   {
+    id: "ai.expand",
+    title: "AI: expand chats to the main area",
+    category: "AI",
+    shortcut: "Mod+Alt+A",
+    run: () => {
+      const app = useAppStore.getState();
+      app.setAiOpen(true);
+      app.toggleChatFullscreen();
+    },
+  },
+  {
     id: "ai.stop",
     title: "AI: stop response",
     category: "AI",
-    when: () => useAiStore.getState().streaming,
+    when: () => {
+      const ai = useAiStore.getState();
+      return Boolean(ai.activeId && ai.runs[ai.activeId]?.streaming);
+    },
     run: () => {
       void useAiStore.getState().stop();
     },
@@ -284,7 +298,7 @@ export const COMMANDS: AppCommand[] = [
     category: "AI",
     when: () => {
       const ai = useAiStore.getState();
-      return !ai.streaming && ai.activeId !== null;
+      return ai.activeId !== null && !ai.runs[ai.activeId]?.streaming;
     },
     run: () => {
       useAppStore.getState().setAiOpen(true);
