@@ -452,6 +452,9 @@ kbd {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Without this a flex child refuses to shrink and the tree never scrolls. */
+  min-height: 0;
+  overflow: hidden;
   background: var(--bg-panel);
   border-right: 1px solid var(--border);
 }
@@ -507,6 +510,16 @@ kbd {
   flex: 1;
   min-height: 0;
   padding: 2px 6px 12px;
+  /* The sidebar clips its content, so the tree has to own the scroll. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* The welcome/recent state has no tree to scroll, so the panel scrolls instead. */
+.explorer:has(> .empty-state) {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .tree-row {
