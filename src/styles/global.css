@@ -517,7 +517,7 @@ kbd {
 }
 
 /* The welcome/recent state has no tree to scroll, so the panel scrolls instead. */
-.explorer:has(> .empty-state) {
+.explorer--welcome {
   overflow-y: auto;
   scrollbar-gutter: stable;
 }

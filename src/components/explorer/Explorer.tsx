@@ -73,7 +73,7 @@ export function Explorer() {
 
   if (!project) {
     return (
-      <div className="explorer">
+      <div className="explorer explorer--welcome">
         <div className="empty-state">
           <span className="empty-state__icon">
             <Icon name="folder-open" size={26} />
