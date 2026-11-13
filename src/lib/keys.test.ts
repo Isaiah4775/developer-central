@@ -3,6 +3,7 @@ import { formatShortcut, isMac, matchesEvent, modLabel } from "@/lib/keys";
 
 interface KeyInit {
   key: string;
+  code?: string;
   ctrlKey?: boolean;
   metaKey?: boolean;
   shiftKey?: boolean;
@@ -13,6 +14,7 @@ interface KeyInit {
 function keyEvent(init: KeyInit): KeyboardEvent {
   return {
     key: init.key,
+    code: init.code ?? "",
     ctrlKey: init.ctrlKey ?? false,
     metaKey: init.metaKey ?? false,
     shiftKey: init.shiftKey ?? false,
@@ -29,6 +31,21 @@ describe("matchesEvent", () => {
     expect(matchesEvent(keyEvent({ key: "k", ...MOD }), "Mod+K")).toBe(true);
     expect(matchesEvent(keyEvent({ key: "k" }), "Mod+K")).toBe(false);
     expect(matchesEvent(keyEvent({ key: "p", ...MOD }), "Mod+K")).toBe(false);
+  });
+
+  it("matches a letter accelerator when Option rewrote the key", () => {
+    expect(
+      matchesEvent(
+        keyEvent({ key: "å", code: "KeyA", ...MOD, altKey: true }),
+        "Mod+Alt+A",
+      ),
+    ).toBe(true);
+    expect(
+      matchesEvent(
+        keyEvent({ key: "å", code: "KeyA", ...MOD, altKey: true }),
+        "Mod+Alt+R",
+      ),
+    ).toBe(false);
   });
 
   it("rejects the other platform's modifier", () => {

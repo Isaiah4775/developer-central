@@ -66,7 +66,15 @@ export function matchesEvent(event: KeyboardEvent, spec: string): boolean {
 
   const pressed = event.key;
   if (key.length === 1) {
-    return pressed.toLowerCase() === key.toLowerCase();
+    if (pressed.toLowerCase() === key.toLowerCase()) return true;
+    // macOS rewrites event.key while Option is held ("å" for ⌥A), so fall back to
+    // the physical key for letter and digit specs.
+    const code = /^[a-z]$/i.test(key)
+      ? `Key${key.toUpperCase()}`
+      : /^[0-9]$/.test(key)
+        ? `Digit${key}`
+        : null;
+    return code !== null && event.code === code;
   }
   return pressed === key;
 }
