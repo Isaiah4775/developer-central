@@ -57,10 +57,3 @@ export function saveSession(snapshot: SessionSnapshot): void {
   }
 }
 
-export function clearSession(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignore: nothing to recover here.
-  }
-}

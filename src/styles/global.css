@@ -95,9 +95,6 @@ kbd {
   white-space: nowrap;
 }
 
-.scroll-area {
-  overflow: auto;
-}
 
 /* ------------------------------ app shell -------------------------------- */
 .app-shell {
@@ -194,8 +191,7 @@ kbd {
 }
 
 .titlebar__brand,
-.titlebar__nav,
-.titlebar__actions {
+.titlebar__nav {
   position: relative;
   z-index: 1;
 }
@@ -235,25 +231,11 @@ kbd {
   color: var(--accent-strong);
 }
 
-.nav-item--disabled {
-  color: var(--text-muted);
-  cursor: not-allowed;
-  opacity: 0.75;
-}
 
-.nav-badge {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: var(--bg-hover);
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-}
 
 .titlebar__actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -451,6 +433,7 @@ kbd {
 .sidebar {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
   /* Without this a flex child refuses to shrink and the tree never scrolls. */
   min-height: 0;
@@ -1302,14 +1285,6 @@ kbd {
   padding: 6px;
 }
 
-.palette__group-label {
-  padding: 8px 10px 4px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
 
 .palette-item {
   display: flex;
@@ -1497,6 +1472,8 @@ kbd {
   color: var(--text-primary);
   font-size: 12.5px;
   outline: none;
+  min-width: 0;
+  max-width: 100%;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -1516,21 +1493,14 @@ kbd {
   padding-right: 28px;
 }
 
-.field-row {
-  display: flex;
-  gap: 10px;
-}
 
-.field-row > .field {
-  flex: 1;
-}
 
 /* -------------------------------- switch --------------------------------- */
 .switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 11px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -1635,6 +1605,7 @@ kbd {
   min-width: 0;
   overflow: auto;
   padding: 20px 24px 40px;
+  scrollbar-gutter: stable;
 }
 
 .settings__section-title {
@@ -1701,7 +1672,8 @@ kbd {
 
 .settings__row-control {
   flex-shrink: 0;
-  min-width: 120px;
+  min-width: 0;
+  max-width: 62%;
   display: flex;
   justify-content: flex-end;
 }
@@ -1753,19 +1725,6 @@ kbd {
   margin-top: 10px;
 }
 
-.settings__badge {
-  display: inline-block;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 14%, transparent);
-  border-radius: 4px;
-  padding: 1px 5px;
-  margin-left: 7px;
-  vertical-align: middle;
-}
 
 /* -------------------------------- toasts --------------------------------- */
 .toasts {
@@ -1907,15 +1866,6 @@ kbd {
 }
 
 /* --------------------------------- git ----------------------------------- */
-.git-panel {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  gap: 10px;
-  padding: 4px 10px 14px;
-  overflow: auto;
-}
 
 .git-card {
   display: flex;
@@ -1927,14 +1877,6 @@ kbd {
   background: var(--bg-elevated);
 }
 
-.git-branch {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
 
 .git-meta {
   display: flex;
@@ -1945,11 +1887,6 @@ kbd {
   color: var(--text-muted);
 }
 
-.git-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 
 .git-stage-note {
   font-size: 11px;
@@ -2026,11 +1963,7 @@ kbd {
   font-size: 17px;
 }
 
-/* Explorer and sidebar sizing inside split panes. */
-.sidebar {
-  flex: 1;
-}
-
+/* Explorer sizing inside split panes. */
 .explorer {
   display: flex;
   flex-direction: column;
@@ -2063,14 +1996,6 @@ kbd {
   flex: 1;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 
 /* ------------------------------ AI workspace ----------------------------- */
 .ai {
@@ -2113,12 +2038,6 @@ kbd {
   border-radius: var(--radius-sm);
 }
 
-.ai-modes {
-  display: flex;
-  gap: 3px;
-  padding: 6px 10px 0;
-  flex-shrink: 0;
-}
 
 .ai-mode {
   flex: 1;
@@ -2146,15 +2065,6 @@ kbd {
   font-weight: 600;
 }
 
-.ai-route {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--border);
-}
 
 .ai-route__status {
   min-width: 0;
@@ -2597,8 +2507,7 @@ textarea.input {
   margin-left: auto;
 }
 
-.edit-card__note,
-.edit-card__error {
+.edit-card__note {
   margin: 0;
   padding: 0 9px 8px;
   font-size: 11.5px;
@@ -2606,6 +2515,9 @@ textarea.input {
 }
 
 .edit-card__error {
+  margin: 0;
+  padding: 0 9px 8px;
+  font-size: 11.5px;
   color: var(--danger);
 }
 
@@ -2677,8 +2589,10 @@ textarea.input {
 
 .provider-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
   padding: 5px 7px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -2725,8 +2639,8 @@ textarea.input {
 
 .field-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 14px;
 }
 
 /* --------------------------- model picker -------------------------------- */
@@ -2966,8 +2880,8 @@ textarea.input {
 .git-panel {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: 6px;
-  height: 100%;
   min-height: 0;
   padding: 6px 8px;
   overflow: hidden;
@@ -2994,14 +2908,11 @@ textarea.input {
   flex-shrink: 0;
   margin: 0;
   font-size: 11px;
+  color: var(--danger);
 }
 
 .git-busy {
   color: var(--text-muted);
-}
-
-.git-error {
-  color: var(--danger);
 }
 
 .git-body {
@@ -3300,9 +3211,6 @@ textarea.input {
 }
 
 /* ------------------------- settings polish ------------------------------- */
-.settings__content {
-  scrollbar-gutter: stable;
-}
 
 .settings__subhead {
   margin: 18px 0 8px;
@@ -3318,41 +3226,6 @@ textarea.input {
   flex-wrap: wrap;
 }
 
-.settings__row-control {
-  min-width: 0;
-  max-width: 62%;
-}
 
-.input,
-.select {
-  min-width: 0;
-  max-width: 100%;
-}
 
-.field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0 14px;
-}
 
-.switch-row {
-  gap: 12px;
-}
-
-.provider-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.provider-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.provider-row__name {
-  min-width: 0;
-}

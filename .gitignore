@@ -23,22 +23,5 @@ src-tauri/gen/
 # logs
 *.log
 
-# Local screenshots captured while working
-preview-*.png
-
-screenshot-*.png
-app-*.png
-fix-*.png
-final-*.png
-rel-*.png
-scroll-*.png
-welcome-*.png
-key-*.png
-k2-*.png
-k-*.png
-probe-*.png
-release-key-*.png
-rv-*.png
-rv2-*.png
-pg-*.png
-pg2-*.png
+# Local screenshots captured while working on the app
+/*.png

@@ -1,4 +1,4 @@
-import type { AiProviderConfig, AiSettings, ProviderKind } from "@/types";
+import type { AiProviderConfig, ProviderKind } from "@/types";
 
 /**
  * Provider catalogue. Every entry is editable after it is added, so a new
@@ -93,12 +93,6 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
 ];
 
-export const KIND_LABELS: Record<ProviderKind, string> = {
-  openai: "OpenAI-compatible",
-  anthropic: "Anthropic Messages",
-  google: "Google Gemini",
-};
-
 /** A workspace rarely needs more endpoints than this; the list stays scannable. */
 export const MAX_PROVIDERS = 12;
 
@@ -127,23 +121,6 @@ export function normalizeProvider(provider: AiProviderConfig): AiProviderConfig 
     temperature: clampNumber(provider.temperature, 0, 2, preset?.temperature ?? 0.2),
     maxTokens: Math.round(clampNumber(provider.maxTokens, 64, 32_000, preset?.maxTokens ?? 2048)),
     enabled: Boolean(provider.enabled),
-  };
-}
-
-export function normalizeAiSettings(ai: AiSettings): AiSettings {
-  const source = Array.isArray(ai.providers) && ai.providers.length > 0
-    ? ai.providers
-    : defaultProviders();
-  const providers = source.map(normalizeProvider);
-  const activeProvider = providers.some((provider) => provider.id === ai.activeProvider)
-    ? ai.activeProvider
-    : (firstEnabled(providers)?.id ?? providers[0]?.id ?? "");
-  return {
-    ...ai,
-    providers,
-    activeProvider,
-    allowEdits: ai.allowEdits !== false,
-    enabled: Boolean(ai.enabled),
   };
 }
 

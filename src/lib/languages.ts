@@ -8,11 +8,6 @@ import { python } from "@codemirror/lang-python";
 import { rust } from "@codemirror/lang-rust";
 import { yaml } from "@codemirror/lang-yaml";
 
-export interface LanguageInfo {
-  id: string;
-  label: string;
-}
-
 const BY_EXTENSION: Record<string, string> = {
   js: "javascript",
   jsx: "javascript",

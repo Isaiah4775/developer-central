@@ -128,12 +128,6 @@ export function resolveAgentProvider(): AiProviderConfig | null {
   return resolveProvider(settings.ai.providers, settings.ai.activeProvider);
 }
 
-/** Read one chat's live run, or null when it is idle. */
-export function chatRun(runs: Record<string, ChatRun>, id: string | null): ChatRun | null {
-  if (!id) return null;
-  return runs[id] ?? null;
-}
-
 export function isChatStreaming(runs: Record<string, ChatRun>, id: string | null): boolean {
   return Boolean(id && runs[id]?.streaming);
 }

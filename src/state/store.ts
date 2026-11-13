@@ -822,7 +822,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setAiOpen(open) {
     // Taking the panel over the workspace means leaving the full-area chat behind.
-    set({ aiVisible: open, chatFullscreen: open ? false : get().chatFullscreen });
+    set(open ? { aiVisible: true, chatFullscreen: false } : { aiVisible: false });
     persistLayout({ ...pickLayout(get()), aiVisible: open });
   },
 
