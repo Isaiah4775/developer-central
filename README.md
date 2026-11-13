@@ -84,6 +84,22 @@ pick it in the panel. Model identifiers, base URLs, prices and sampling all live
 the provider record, so switching models is a dropdown change rather than a code
 change. The agent uses the same pick — one setting, one model, no surprises.
 
+
+## Source control
+
+The Source control panel is a working git client for the open project. It lists
+staged, unstaged and untracked files, shows a per-file unified diff, stages and
+unstages individual files, discards working-tree changes after naming the exact
+path in a confirmation, commits what is staged, switches and creates branches,
+and pushes or pulls with ahead/behind counts.
+
+Every invocation is argv-only — no shell — and path arguments are validated as
+project-relative before they reach git, so the panel cannot operate outside the
+folder you opened. Push and pull run off the UI thread with
+`GIT_TERMINAL_PROMPT=0`, so they cannot hang on a credential prompt. Pull is
+fast-forward only: when histories diverge it reports that instead of inventing a
+merge. GitHub pull requests need a stored token and are not part of this stage.
+
 ## Getting started
 
 The machine this project was set up on had no system Node.js, so a project-local

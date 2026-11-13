@@ -22,3 +22,6 @@ src-tauri/gen/
 
 # logs
 *.log
+
+# Local screenshots captured while working
+preview-*.png

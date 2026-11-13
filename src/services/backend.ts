@@ -10,7 +10,9 @@ import type {
   CommandOutput,
   ContentHit,
   FileEntry,
+  GitBranches,
   GitInfo,
+  GitStatus,
   ProjectInfo,
   SearchHit,
   Settings,
@@ -89,6 +91,64 @@ export async function projectSnapshot(): Promise<{ path: string; content: string
 export async function gitStatus(): Promise<GitInfo> {
   assertDesktop();
   return invoke<GitInfo>("git_status");
+}
+
+/* ------------------------------- source control -------------------------- */
+
+export async function gitStatusFull(): Promise<GitStatus> {
+  assertDesktop();
+  return invoke<GitStatus>("git_status_full");
+}
+
+export async function gitBranches(): Promise<GitBranches> {
+  assertDesktop();
+  return invoke<GitBranches>("git_branches");
+}
+
+/** Unified diff for one path, from the index when `staged` is true. */
+export async function gitDiff(path: string, staged: boolean): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_file_diff", { path, staged });
+}
+
+export async function gitStage(paths: string[]): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_stage", { paths });
+}
+
+export async function gitUnstage(paths: string[]): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_unstage", { paths });
+}
+
+export async function gitDiscard(paths: string[], untracked: boolean): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_discard", { paths, untracked });
+}
+
+export async function gitCommit(message: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_commit", { message });
+}
+
+export async function gitPush(): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_push");
+}
+
+export async function gitPull(): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_pull");
+}
+
+export async function gitCheckout(branch: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_checkout", { branch });
+}
+
+export async function gitCreateBranch(branch: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_create_branch", { branch });
 }
 
 /* ------------------------------ filesystem ------------------------------ */

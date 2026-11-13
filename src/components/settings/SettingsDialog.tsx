@@ -891,7 +891,7 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "0.2.0"}</span>
+                  <span className="chip mono">{info?.version ?? "0.3.0"}</span>
                 </div>
               </div>
               <div className="settings__row">

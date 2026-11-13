@@ -34,6 +34,30 @@ export interface GitInfo {
   head: string | null;
 }
 
+/** One changed path with a human label for its porcelain code. */
+export interface GitChange {
+  path: string;
+  status: string;
+}
+
+/** Working tree state for the Source control panel. */
+export interface GitStatus {
+  isRepo: boolean;
+  branch: string | null;
+  head: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  staged: GitChange[];
+  unstaged: GitChange[];
+  untracked: string[];
+}
+
+export interface GitBranches {
+  current: string | null;
+  local: string[];
+}
+
 export interface TextFile {
   path: string;
   content: string;
