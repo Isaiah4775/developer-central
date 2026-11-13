@@ -172,7 +172,9 @@ export function CodeEditor({ tab, settings }: CodeEditorProps) {
     applyLayout(view, settingsRef.current);
     restoreScroll(view, tab.id);
     reportCursor(view.state);
-    view.focus();
+    // Opening a file from the explorer must not steal focus from the tree, or
+    // its keyboard navigation would hand the next arrow key to the editor.
+    if (!document.activeElement?.closest(".tree")) view.focus();
   }, [tab.id]);
 
   useEffect(() => {

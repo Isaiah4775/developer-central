@@ -1898,15 +1898,19 @@ kbd {
 }
 
 /* ---------------------------- fatal UI error ----------------------------- */
-.tree:focus-visible {
+/* WebKit does not reliably keep :focus-visible after programmatic focus, and
+   the tree moves focus itself, so the explorer styles plain :focus instead. */
+.tree:focus,
+.tree-row:focus {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.tree:focus {
   border-radius: 8px;
 }
 
-.tree-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.tree-row:focus {
   border-radius: 6px;
 }
 .error-screen {
