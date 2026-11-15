@@ -16,7 +16,6 @@ export function ActivityRail() {
   const chatFullscreen = useAppStore((state) => state.chatFullscreen);
   const panelVisible = useAppStore((state) => state.panelVisible);
   const toggleAi = useAppStore((state) => state.toggleAi);
-  const setAiOpen = useAppStore((state) => state.setAiOpen);
   const togglePanel = useAppStore((state) => state.togglePanel);
   const showPanel = useAppStore((state) => state.showPanel);
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen);
@@ -43,7 +42,7 @@ export function ActivityRail() {
       </button>
       <button
         className={`rail__item ${aiVisible ? "rail__item--active" : ""}`.trim()}
-        onClick={() => (chatFullscreen ? setAiOpen(true) : toggleAi())}
+        onClick={toggleAi}
         aria-pressed={aiVisible}
         aria-label="AI workspace"
         title={`AI workspace (${mod}⇧A)`}

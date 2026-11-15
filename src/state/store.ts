@@ -834,9 +834,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   toggleAi() {
-    const aiVisible = !get().aiVisible;
-    set({ aiVisible, chatFullscreen: false });
-    persistLayout({ ...pickLayout(get()), aiVisible });
+    // The AI button opens the chat over the workspace; docking is a deliberate
+    // second step from inside the chat.
+    const open = !get().aiVisible;
+    set(open ? { aiVisible: true, chatFullscreen: true } : { aiVisible: false, chatFullscreen: false });
+    persistLayout({ ...pickLayout(get()), aiVisible: open });
   },
 
   setChatFullscreen(open) {

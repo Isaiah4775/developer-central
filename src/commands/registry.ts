@@ -255,7 +255,7 @@ export const COMMANDS: AppCommand[] = [
   },
   {
     id: "ai.toggle",
-    title: "Toggle AI workspace",
+    title: "Toggle AI chat",
     category: "AI",
     shortcut: "Mod+Shift+A",
     run: () => useAppStore.getState().toggleAi(),
