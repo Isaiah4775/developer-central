@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use tauri::{AppHandle, Manager};
 
-const SERVICE: &str = "com.devcommand.center.ai";
+const SERVICE: &str = "com.developercentral.ai";
 const MAX_KEY_LEN: usize = 4096;
 
 fn sanitize(provider_id: &str) -> CmdResult<String> {

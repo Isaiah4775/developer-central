@@ -252,7 +252,7 @@ Split handles are focusable: `←/→` or `↑/↓` resize, `Shift` moves faster
 ## Persistence
 
 - **Settings and recent projects:** `settings.json` in the OS app config directory
-  (`~/Library/Application Support/com.devcommand.center/` on macOS), written by Rust.
+  (`~/Library/Application Support/com.developercentral/` on macOS), written by Rust.
 - **Window size and position:** `window.json` in the same config directory, written by
   Rust on quit and replayed only where the origin still overlaps a current monitor.
 - **Open tabs:** a session snapshot in `localStorage` (`dcc.session`), replayed only for
@@ -261,8 +261,14 @@ Split handles are focusable: `←/→` or `↑/↓` resize, `Shift` moves faster
   Rust responds.
 
 AI credentials live in the OS keychain (generic-password items under
-`com.devcommand.center.ai`), with a `0600` `secrets.json` fallback when the keychain
+`com.developercentral.ai`), with a `0600` `secrets.json` fallback when the keychain
 is unavailable. They never enter the settings file.
+
+On first launch after the rename, `migrate.rs` moves the previous
+`com.devcommand.center` data across: the support directory, WebKit's
+`localStorage` (open tabs, theme, layout, AI conversations) and each keychain
+item, which is read back before the old copy is removed. A marker file in the
+new directory keeps it to a single run.
 
 ---
 

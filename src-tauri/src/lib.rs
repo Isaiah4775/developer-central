@@ -1,5 +1,6 @@
 mod ai;
 mod commands;
+mod migrate;
 mod paths;
 mod services;
 mod state;
@@ -66,6 +67,9 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
 }
 
 pub fn run() {
+    // Before any webview exists: the migration moves the data directory the
+    // webview would otherwise create empty.
+    migrate::run();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::new())
