@@ -2,7 +2,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useAppStore } from "@/state/store";
 
 /**
- * Problems stay honest: Stage 1 has no language service, so there is nothing to
+ * Problems stay honest: there is no language service, so there is nothing to
  * report and the panel says exactly that instead of inventing diagnostics.
  */
 export function ProblemsPanel() {

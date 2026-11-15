@@ -18,9 +18,9 @@ mod tests {
 
     #[test]
     fn version_shows_a_three_digit_bug_fix_counter() {
-        assert_eq!(display_version(0, 0, 1), "1.0.000");
-        assert_eq!(display_version(34, 2, 1), "1.2.034");
-        assert_eq!(display_version(1234, 0, 1), "1.0.1234");
+        assert_eq!(display_version(1, 0, 0), "1.0.000");
+        assert_eq!(display_version(1, 2, 34), "1.2.034");
+        assert_eq!(display_version(1, 0, 1234), "1.0.1234");
     }
 }
 
@@ -28,7 +28,7 @@ mod tests {
 /// webview all shut down together. The frontend guards this with a save check.
 /// major.minor.NNN, where NNN is the zero-padded bug-fix counter. The leading
 /// zeros are display only, since semver does not allow them.
-fn display_version(patch: u64, minor: u64, major: u64) -> String {
+fn display_version(major: u64, minor: u64, patch: u64) -> String {
     format!("{major}.{minor}.{patch:03}")
 }
 
@@ -48,7 +48,7 @@ pub fn app_info(app: AppHandle) -> AppInfo {
         .product_name
         .clone()
         .unwrap_or_else(|| package.name.clone());
-    let version = display_version(package.version.patch, package.version.minor, package.version.major);
+    let version = display_version(package.version.major, package.version.minor, package.version.patch);
     AppInfo {
         name,
         version,

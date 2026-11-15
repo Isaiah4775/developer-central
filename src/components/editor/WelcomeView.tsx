@@ -38,7 +38,7 @@ export function WelcomeView() {
   return (
     <div className="welcome">
       <div className="welcome__inner">
-        <span className="welcome__badge">Stage 1 · Foundation</span>
+        <span className="welcome__badge">Local-first workspace</span>
         <div>
           <h1 className="welcome__title">
             {project ? project.name : "Your workspace, ready to build."}

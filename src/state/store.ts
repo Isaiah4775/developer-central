@@ -278,7 +278,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     {
       id: nextId("line"),
       kind: "notice",
-      text: "Developer Central terminal — safe mode (Stage 1).",
+      text: "Developer Central terminal — commands run without a shell.",
     },
     {
       id: nextId("line"),

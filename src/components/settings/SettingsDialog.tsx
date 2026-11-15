@@ -609,8 +609,8 @@ export function SettingsDialog() {
           <>
             <h2 className="settings__section-title">Terminal</h2>
             <p className="settings__section-sub">
-              Stage 1 runs validated commands without a shell. A real PTY session
-              arrives in a later stage.
+              Commands run without a shell through a strict allowlist, so pipes,
+              redirection and substitution are refused.
             </p>
             <div className="settings__group">
               <Row label="Font size" hint="Terminal output size in pixels.">
@@ -994,8 +994,7 @@ export function SettingsDialog() {
           <>
             <h2 className="settings__section-title">Security</h2>
             <p className="settings__section-sub">
-              Stage 1 is deliberately narrow: the app can only touch the folder you
-              open.
+              The app can only touch the folder you open.
             </p>
             <div className="settings__group">
               <Row
@@ -1038,14 +1037,13 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Network access</div>
                 <div className="settings__row-control">
-                  <span className="chip">None in Stage 1</span>
+                  <span className="chip">Only endpoints you configure</span>
                 </div>
               </div>
             </div>
             <p className="settings__note">
               The terminal runs argv-style commands with the project root as the
-              working directory, a 15 second timeout and a 200 KB output cap. A
-              sandboxed PTY replaces this in a later stage.
+              working directory, a 15 second timeout and a 200 KB output cap.
             </p>
           </>
         );
@@ -1055,7 +1053,7 @@ export function SettingsDialog() {
           <>
             <h2 className="settings__section-title">About</h2>
             <p className="settings__section-sub">
-              Stage 1 — the application shell and core workspace.
+              A local-first desktop workspace for developers.
             </p>
             <div className="settings__group">
               <div className="settings__row">
@@ -1067,7 +1065,7 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "1.1.000"}</span>
+                  <span className="chip mono">{info?.version ?? "1.1.001"}</span>
                 </div>
               </div>
               <div className="settings__row">
