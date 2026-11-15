@@ -3,15 +3,8 @@ import * as backend from "@/services/backend";
 import { useAppStore } from "@/state/store";
 import { confirmDialog } from "@/state/dialogs";
 import { isDesktop } from "@/services/backend";
+import { INTEGRATION_SERVICES } from "@/lib/integrations";
 import type { IntegrationItem, IntegrationKind, IntegrationStatus } from "@/types";
-
-const SERVICES: { kind: IntegrationKind; label: string }[] = [
-  { kind: "figma", label: "Figma" },
-  { kind: "linear", label: "Linear" },
-  { kind: "jira", label: "Jira" },
-  { kind: "notion", label: "Notion" },
-  { kind: "slack", label: "Slack" },
-];
 
 /**
  * Connected-service view: one tab per service with a saved token. Status and
@@ -82,7 +75,7 @@ export function IntegrationsPanel() {
   return (
     <div className="github-panel">
       <div className="github-tabs" role="tablist" aria-label="Services">
-        {SERVICES.map((service) => (
+        {INTEGRATION_SERVICES.map((service) => (
           <button
             key={service.kind}
             role="tab"

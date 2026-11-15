@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { formatShortcut } from "@/lib/keys";
 import { useAppStore } from "@/state/store";
 import { usePluginStore } from "@/state/pluginStore";
+import { INTEGRATION_SERVICES } from "@/lib/integrations";
 import type {
   AccentName,
   AiProviderConfig,
@@ -52,34 +53,6 @@ const ACCENTS: { id: AccentName; hue: number; label: string }[] = [
   { id: "amber", hue: 38, label: "Amber" },
   { id: "sky", hue: 199, label: "Sky" },
   { id: "rose", hue: 342, label: "Rose" },
-];
-
-const INTEGRATIONS = [
-  {
-    id: "figma",
-    name: "Figma",
-    hint: "Personal access token from Figma → Settings → Security. Shows your projects.",
-  },
-  {
-    id: "linear",
-    name: "Linear",
-    hint: "Personal API key from Linear → Settings → API. Shows recent issues.",
-  },
-  {
-    id: "jira",
-    name: "Jira",
-    hint: "Atlassian API token from id.atlassian.com, entered as email:api-token. Shows your assigned issues.",
-  },
-  {
-    id: "notion",
-    name: "Notion",
-    hint: "Internal integration token from notion.so/my-integrations. Shows pages and databases shared with it.",
-  },
-  {
-    id: "slack",
-    name: "Slack",
-    hint: "User token (xoxp-…) from a Slack app with channels:read and chat:write. Lists channels and can post.",
-  },
 ];
 
 function Switch({
@@ -958,12 +931,12 @@ export function SettingsDialog() {
               data from each connected service.
             </p>
             <div className="settings__group">
-              {INTEGRATIONS.map((integration) => (
+              {INTEGRATION_SERVICES.map((service) => (
                 <TokenField
-                  key={integration.id}
-                  id={integration.id}
-                  name={integration.name}
-                  hint={integration.hint}
+                  key={service.kind}
+                  id={service.kind}
+                  name={service.label}
+                  hint={service.hint}
                 />
               ))}
             </div>
@@ -1094,7 +1067,7 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "0.10.0"}</span>
+                  <span className="chip mono">{info?.version ?? "0.10.1"}</span>
                 </div>
               </div>
               <div className="settings__row">

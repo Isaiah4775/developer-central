@@ -114,25 +114,35 @@ fn read_ref(git_dir: &Path, reference: &str) -> Option<String> {
 
 const MAX_OUTPUT: usize = 200_000;
 
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
+/// One place that configures git: no prompts, stable locale, no pager.
+fn git_command(root: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new("git");
+    command
         .args(args)
         .current_dir(root)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "1")
-        .env("LC_ALL", "C")
+        .env("LC_ALL", "C");
+    command
+}
+
+fn git_failure(args: &[&str], stderr: &[u8]) -> String {
+    let message = String::from_utf8_lossy(stderr);
+    let detail: String = message.trim().chars().take(600).collect();
+    if detail.is_empty() {
+        format!("git {} failed", args.join(" "))
+    } else {
+        detail
+    }
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    let output = git_command(root, args)
         .output()
         .map_err(|error| format!("Could not run git: {error}"))?;
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let message = stderr.trim();
-        let detail: String = message.chars().take(600).collect();
-        return Err(if detail.is_empty() {
-            format!("git {} failed", args.join(" "))
-        } else {
-            detail
-        });
+        return Err(git_failure(args, &output.stderr));
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -415,24 +425,14 @@ pub fn delete_branch(root: &Path, branch: &str, force: bool) -> Result<String, S
 }
 
 pub fn fetch(root: &Path) -> Result<String, String> {
-    // git fetch reports on stderr, which the shared wrapper drops on success,
-    // so run it directly to surface what actually arrived.
-    let output = Command::new("git")
-        .args(["fetch", "--prune"])
-        .current_dir(root)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_OPTIONAL_LOCKS", "1")
-        .env("LC_ALL", "C")
+    // git fetch reports on stderr, which `git` above drops on success, so read
+    // both streams here to surface what actually arrived.
+    let args = ["fetch", "--prune"];
+    let output = git_command(root, &args)
         .output()
         .map_err(|error| format!("Could not run git: {error}"))?;
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let detail: String = stderr.trim().chars().take(600).collect();
-        return Err(if detail.is_empty() {
-            "git fetch failed".to_string()
-        } else {
-            detail
-        });
+        return Err(git_failure(&args, &output.stderr));
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);

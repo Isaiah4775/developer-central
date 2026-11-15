@@ -38,8 +38,10 @@ export function DashboardPanel() {
       if (gitResult.status === "fulfilled") setGit(gitResult.value);
       if (envResult.status === "fulfilled") setEnvironment(envResult.value);
       if (dockerResult.status === "fulfilled") setDocker(dockerResult.value);
-      const failed = results.find((result) => result.status === "rejected");
-      if (failed && failed.status === "rejected") setError(backend.errorMessage(failed.reason));
+      const failed = results.find(
+        (result): result is PromiseRejectedResult => result.status === "rejected",
+      );
+      if (failed) setError(backend.errorMessage(failed.reason));
     })();
     return () => {
       cancelled = true;
