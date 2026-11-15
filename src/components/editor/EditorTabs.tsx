@@ -5,26 +5,14 @@ import { useAppStore } from "@/state/store";
 export function EditorTabs() {
   const tabs = useAppStore((state) => state.tabs);
   const activeTabId = useAppStore((state) => state.activeTabId);
-  const panelVisible = useAppStore((state) => state.panelVisible);
   const setActiveTab = useAppStore((state) => state.setActiveTab);
   const closeTab = useAppStore((state) => state.closeTab);
-  const togglePanel = useAppStore((state) => state.togglePanel);
   const openPalette = useAppStore((state) => state.openPalette);
 
   if (tabs.length === 0) {
     return (
       <div className="tabs">
         <div className="tabs__list" />
-        <div className="tabs__actions">
-          <button
-            className={`icon-button ${panelVisible ? "icon-button--active" : ""}`.trim()}
-            onClick={togglePanel}
-            title="Toggle panel"
-            aria-label="Toggle bottom panel"
-          >
-            <Icon name="panel-bottom" size={15} />
-          </button>
-        </div>
       </div>
     );
   }
@@ -78,14 +66,6 @@ export function EditorTabs() {
           aria-label="Go to file"
         >
           <Icon name="search" size={15} />
-        </button>
-        <button
-          className={`icon-button ${panelVisible ? "icon-button--active" : ""}`.trim()}
-          onClick={togglePanel}
-          title="Toggle panel"
-          aria-label="Toggle bottom panel"
-        >
-          <Icon name="panel-bottom" size={15} />
         </button>
       </div>
     </div>

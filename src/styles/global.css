@@ -264,11 +264,6 @@ kbd {
   color: var(--text-primary);
 }
 
-.icon-button--active {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 /* -------------------------------- chips --------------------------------- */
 .chip {
   display: inline-flex;
@@ -1499,8 +1494,6 @@ kbd {
   background-repeat: no-repeat;
   padding-right: 28px;
 }
-
-
 
 /* -------------------------------- switch --------------------------------- */
 .switch-row {
@@ -3236,8 +3229,6 @@ textarea.input {
 .field .row {
   flex-wrap: wrap;
 }
-
-
 
 
 

@@ -1,7 +1,7 @@
 {
   "name": "dev-command-center",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.5.3",
   "type": "module",
   "description": "A premium desktop AI developer command center.",
   "scripts": {
