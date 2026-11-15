@@ -11,6 +11,12 @@ import type {
   ContentHit,
   FileEntry,
   GitBranches,
+  DockerContainer,
+  DockerStatus,
+  EditorInfo,
+  EnvironmentReport,
+  GitHubItem,
+  GitHubStatus,
   GitInfo,
   GitStatus,
   ProjectInfo,
@@ -144,6 +150,96 @@ export async function gitPull(): Promise<string> {
 export async function gitCheckout(branch: string): Promise<string> {
   assertDesktop();
   return invoke<string>("git_checkout", { branch });
+}
+
+export async function gitFetch(): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_fetch");
+}
+
+export async function gitMerge(branch: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_merge", { branch });
+}
+
+export async function gitRebase(onto: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_rebase", { onto });
+}
+
+export async function gitAbortOperation(): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_abort_operation");
+}
+
+export async function gitConflicts(): Promise<string[]> {
+  assertDesktop();
+  return invoke<string[]>("git_conflicts");
+}
+
+export async function gitDeleteBranch(branch: string, force: boolean): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_delete_branch", { branch, force });
+}
+
+export async function gitStashList(): Promise<string[]> {
+  assertDesktop();
+  return invoke<string[]>("git_stash_list");
+}
+
+export async function gitStashPush(message: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_stash_push", { message });
+}
+
+export async function gitStashAction(action: "apply" | "pop" | "drop", index: number): Promise<string> {
+  assertDesktop();
+  return invoke<string>("git_stash_action", { action, index });
+}
+
+export async function githubStatus(): Promise<GitHubStatus> {
+  assertDesktop();
+  return invoke<GitHubStatus>("github_status");
+}
+
+export async function githubPullRequests(): Promise<GitHubItem[]> {
+  assertDesktop();
+  return invoke<GitHubItem[]>("github_pull_requests");
+}
+
+export async function githubIssues(): Promise<GitHubItem[]> {
+  assertDesktop();
+  return invoke<GitHubItem[]>("github_issues");
+}
+
+export async function editorsList(): Promise<EditorInfo[]> {
+  assertDesktop();
+  return invoke<EditorInfo[]>("editors_list");
+}
+
+export async function editorOpen(editorId: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("editor_open", { editorId });
+}
+
+export async function dockerStatus(): Promise<DockerStatus> {
+  assertDesktop();
+  return invoke<DockerStatus>("docker_status");
+}
+
+export async function dockerContainers(): Promise<DockerContainer[]> {
+  assertDesktop();
+  return invoke<DockerContainer[]>("docker_containers");
+}
+
+export async function dockerContainerAction(id: string, action: "start" | "stop"): Promise<string> {
+  assertDesktop();
+  return invoke<string>("docker_container_action", { id, action });
+}
+
+export async function environmentReport(): Promise<EnvironmentReport> {
+  assertDesktop();
+  return invoke<EnvironmentReport>("environment_report");
 }
 
 export async function gitCreateBranch(branch: string): Promise<string> {

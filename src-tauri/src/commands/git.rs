@@ -6,6 +6,7 @@
 
 use crate::paths::CmdResult;
 use crate::services::git::{self, GitBranches, GitStatus};
+use crate::services::github::{self, GitHubItem, GitHubStatus};
 use crate::state::AppState;
 use std::path::PathBuf;
 use tauri::State;
@@ -69,6 +70,74 @@ pub fn git_create_branch(state: State<'_, AppState>, branch: String) -> CmdResul
 }
 
 #[tauri::command]
+pub fn git_delete_branch(
+    state: State<'_, AppState>,
+    branch: String,
+    force: bool,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    git::delete_branch(&root, &branch, force)
+}
+
+#[tauri::command]
+pub fn git_conflicts(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
+    let root = state.require_root()?;
+    Ok(git::conflicts(&root))
+}
+
+#[tauri::command]
+pub fn git_abort_operation(state: State<'_, AppState>) -> CmdResult<String> {
+    let root = state.require_root()?;
+    git::abort_operation(&root)
+}
+
+#[tauri::command]
+pub fn git_stash_list(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
+    let root = state.require_root()?;
+    Ok(git::stash_list(&root))
+}
+
+#[tauri::command]
+pub fn git_stash_push(state: State<'_, AppState>, message: String) -> CmdResult<String> {
+    let root = state.require_root()?;
+    git::stash_push(&root, &message)
+}
+
+#[tauri::command]
+pub fn git_stash_action(
+    state: State<'_, AppState>,
+    action: String,
+    index: u32,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    git::stash_action(&root, &action, index)
+}
+
+#[tauri::command]
+pub async fn git_fetch(state: State<'_, AppState>) -> CmdResult<String> {
+    let root: PathBuf = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || git::fetch(&root))
+        .await
+        .map_err(|error| format!("The git task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn git_merge(state: State<'_, AppState>, branch: String) -> CmdResult<String> {
+    let root: PathBuf = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || git::merge(&root, &branch))
+        .await
+        .map_err(|error| format!("The git task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn git_rebase(state: State<'_, AppState>, onto: String) -> CmdResult<String> {
+    let root: PathBuf = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || git::rebase(&root, &onto))
+        .await
+        .map_err(|error| format!("The git task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
 pub async fn git_push(state: State<'_, AppState>) -> CmdResult<String> {
     let root: PathBuf = state.require_root()?;
     tauri::async_runtime::spawn_blocking(move || git::push(&root))
@@ -82,4 +151,28 @@ pub async fn git_pull(state: State<'_, AppState>) -> CmdResult<String> {
     tauri::async_runtime::spawn_blocking(move || git::pull(&root))
         .await
         .map_err(|error| format!("The git task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn github_status(state: State<'_, AppState>) -> CmdResult<GitHubStatus> {
+    let root: PathBuf = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || github::status(&root))
+        .await
+        .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))
+}
+
+#[tauri::command]
+pub async fn github_pull_requests(state: State<'_, AppState>) -> CmdResult<Vec<GitHubItem>> {
+    let root: PathBuf = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || github::pull_requests(&root))
+        .await
+        .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn github_issues(state: State<'_, AppState>) -> CmdResult<Vec<GitHubItem>> {
+    let root: PathBuf = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || github::issues(&root))
+        .await
+        .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { GitOperations } from "@/components/sidebar/GitOperations";
 import * as backend from "@/services/backend";
 import { confirmDialog } from "@/state/dialogs";
 import { useAppStore } from "@/state/store";
@@ -95,6 +96,8 @@ export function GitPanel() {
 
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [branches, setBranches] = useState<GitBranches | null>(null);
+  const [conflicts, setConflicts] = useState<string[]>([]);
+  const [stashes, setStashes] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [newBranch, setNewBranch] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -109,12 +112,16 @@ export function GitPanel() {
       return;
     }
     try {
-      const [nextStatus, nextBranches] = await Promise.all([
+      const [nextStatus, nextBranches, nextConflicts, nextStashes] = await Promise.all([
         backend.gitStatusFull(),
         backend.gitBranches(),
+        backend.gitConflicts(),
+        backend.gitStashList(),
       ]);
       setStatus(nextStatus);
       setBranches(nextBranches);
+      setConflicts(nextConflicts);
+      setStashes(nextStashes);
       setError(null);
     } catch (err) {
       setStatus(null);
@@ -284,6 +291,15 @@ export function GitPanel() {
           Push{status.ahead > 0 ? ` ${status.ahead}` : ""}
         </button>
       </div>
+
+      <GitOperations
+        status={status}
+        branches={branches}
+        conflicts={conflicts}
+        stashes={stashes}
+        disabled={disabled}
+        onRun={(label, action) => perform(label, action)}
+      />
 
       {error ? <p className="git-error">{error}</p> : null}
       {busy ? <p className="git-busy">{busy}…</p> : null}

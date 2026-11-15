@@ -2899,6 +2899,72 @@ textarea.input {
   flex-shrink: 0;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.git-ops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+}
+
+.git-ops__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.git-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--danger, #c0392b);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.git-conflicts ul {
+  margin: 0;
+  padding-left: 16px;
+  max-height: 96px;
+  overflow: auto;
+}
+
+.git-stash {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.git-stash__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.git-stash__item > .truncate {
+  flex: 1;
+  min-width: 0;
+}
+
 .git-branchbar__select {
   max-width: 180px;
 }

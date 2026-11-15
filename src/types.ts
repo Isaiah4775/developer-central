@@ -207,7 +207,7 @@ export interface EditorTab {
   cursorColumn: number;
 }
 
-export type PanelView = "terminal" | "problems" | "output" | "search" | "git";
+export type PanelView = "terminal" | "problems" | "output" | "search" | "git" | "github" | "tools";
 
 export interface ToastMessage {
   id: string;
@@ -226,4 +226,52 @@ export interface OutputLine {
   time: string;
   level: "info" | "warn" | "error";
   message: string;
+}
+
+/** A pull request or issue read through the user's `gh` CLI. */
+export interface GitHubItem {
+  number: number;
+  title: string;
+  state: string;
+  url: string;
+  author: string;
+  updatedAt: string;
+}
+
+export interface GitHubStatus {
+  installed: boolean;
+  authenticated: boolean;
+  message: string;
+}
+
+export interface EditorInfo {
+  id: string;
+  name: string;
+  command: string;
+  available: boolean;
+}
+
+export interface DockerContainer {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+}
+
+export interface DockerStatus {
+  installed: boolean;
+  running: boolean;
+  message: string;
+}
+
+export interface Toolchain {
+  id: string;
+  name: string;
+  version: string | null;
+}
+
+export interface EnvironmentReport {
+  projectTypes: string[];
+  toolchains: Toolchain[];
 }

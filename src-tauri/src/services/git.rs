@@ -405,6 +405,86 @@ pub fn create_branch(root: &Path, branch: &str) -> Result<String, String> {
     Ok(format!("Created {branch}."))
 }
 
+/// Delete a local branch. Git refuses to delete unmerged work unless forced,
+/// and the UI only forces after the user confirms.
+pub fn delete_branch(root: &Path, branch: &str, force: bool) -> Result<String, String> {
+    let branch = safe_branch(branch)?;
+    let flag = if force { "-D" } else { "-d" };
+    git(root, &["branch", flag, &branch])?;
+    Ok(format!("Deleted {branch}."))
+}
+
+pub fn fetch(root: &Path) -> Result<String, String> {
+    let output = git(root, &["fetch", "--prune"])?;
+    let output = output.trim().to_string();
+    Ok(if output.is_empty() { "Already up to date.".into() } else { output })
+}
+
+pub fn merge(root: &Path, branch: &str) -> Result<String, String> {
+    let branch = safe_branch(branch)?;
+    let output = git(root, &["merge", "--no-edit", &branch])?;
+    Ok(output.trim().to_string())
+}
+
+pub fn rebase(root: &Path, onto: &str) -> Result<String, String> {
+    let onto = safe_branch(onto)?;
+    let output = git(root, &["rebase", &onto])?;
+    Ok(output.trim().to_string())
+}
+
+/// Abort an in-progress merge or rebase, whichever is underway.
+pub fn abort_operation(root: &Path) -> Result<String, String> {
+    if git(root, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok() {
+        git(root, &["merge", "--abort"])?;
+        return Ok("Aborted the merge.".into());
+    }
+    if git(root, &["rev-parse", "--git-path", "rebase-merge"]).is_ok() {
+        git(root, &["rebase", "--abort"])?;
+        return Ok("Aborted the rebase.".into());
+    }
+    Err("No merge or rebase is in progress.".into())
+}
+
+/// Files with unresolved conflicts, as reported by `git diff --diff-filter=U`.
+pub fn conflicts(root: &Path) -> Vec<String> {
+    git(root, &["diff", "--name-only", "--diff-filter=U", "-z"])
+        .unwrap_or_default()
+        .split('\0')
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+pub fn stash_list(root: &Path) -> Vec<String> {
+    git(root, &["stash", "list"])
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+pub fn stash_push(root: &Path, message: &str) -> Result<String, String> {
+    let message = message.trim();
+    let output = if message.is_empty() {
+        git(root, &["stash", "push", "--include-untracked"])?
+    } else {
+        git(root, &["stash", "push", "--include-untracked", "-m", message])?
+    };
+    Ok(output.trim().to_string())
+}
+
+/// `index` is the stash position, such as 0 for `stash@{0}`.
+pub fn stash_action(root: &Path, action: &str, index: u32) -> Result<String, String> {
+    let verb = match action {
+        "apply" | "pop" | "drop" => action,
+        _ => return Err(format!("Unknown stash action: {action}")),
+    };
+    let reference = format!("stash@{{{index}}}");
+    let output = git(root, &["stash", verb, &reference])?;
+    Ok(output.trim().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
