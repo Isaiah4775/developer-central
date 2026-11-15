@@ -3,6 +3,7 @@ import { AiPanel } from "@/components/ai/AiPanel";
 import { ChatWorkspace } from "@/components/ai/ChatWorkspace";
 import { EditorArea } from "@/components/editor/EditorArea";
 import { EditorTabs } from "@/components/editor/EditorTabs";
+import { ActivityRail } from "@/components/layout/ActivityRail";
 import { StatusBar } from "@/components/layout/StatusBar";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { BottomPanel } from "@/components/panel/BottomPanel";
@@ -97,23 +98,26 @@ export default function App() {
     <div className="app-shell">
       <TitleBar />
       <div className="workspace">
-        {chatFullscreen ? (
-          <ChatWorkspace />
-        ) : aiVisible ? (
-          <SplitPane
-            direction="row"
-            size={aiWidth}
-            min={320}
-            max={720}
-            sizeTarget="second"
-            onResize={setAiWidth}
-            label="Resize AI workspace"
-            first={shell}
-            second={<AiPanel />}
-          />
-        ) : (
-          shell
-        )}
+        <ActivityRail />
+        <div className="workspace__main">
+          {chatFullscreen ? (
+            <ChatWorkspace />
+          ) : aiVisible ? (
+            <SplitPane
+              direction="row"
+              size={aiWidth}
+              min={320}
+              max={720}
+              sizeTarget="second"
+              onResize={setAiWidth}
+              label="Resize AI workspace"
+              first={shell}
+              second={<AiPanel />}
+            />
+          ) : (
+            shell
+          )}
+        </div>
       </div>
       <StatusBar />
       <CommandPalette />

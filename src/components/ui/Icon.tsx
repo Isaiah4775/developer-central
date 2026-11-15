@@ -31,6 +31,7 @@ export type IconName =
   | "shield"
   | "keyboard"
   | "sliders"
+  | "command"
   | "info";
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
@@ -72,6 +73,12 @@ export function Icon({ name, size = 16, ...rest }: IconProps) {
         <svg {...common}>
           <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.5 0 1 .2 1.4.6L11.8 7H18.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z" />
           <path d="M12 11v5M9.5 13.5h5" />
+        </svg>
+      );
+    case "command":
+      return (
+        <svg {...common}>
+          <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3" />
         </svg>
       );
     case "file":

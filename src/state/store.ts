@@ -504,13 +504,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
   async openFile(path) {
     const existing = get().tabs.find((tab) => tab.path === path);
     if (existing) {
-      set({ activeTabId: existing.id });
+      // A full-area chat only owns the workspace while nothing is open.
+      set({ activeTabId: existing.id, chatFullscreen: false });
       return;
     }
     try {
       const file = await backend.readTextFile(path);
       const tab = tabFromFile(file);
-      set((state) => ({ tabs: [...state.tabs, tab], activeTabId: tab.id }));
+      set((state) => ({
+        tabs: [...state.tabs, tab],
+        activeTabId: tab.id,
+        chatFullscreen: false,
+      }));
       get().pushOutput("info", `Opened ${tab.path}`);
     } catch (error) {
       get().toast("error", backend.errorMessage(error));
