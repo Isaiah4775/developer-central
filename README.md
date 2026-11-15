@@ -1,286 +1,229 @@
 # Developer Central
 
-A local-first desktop command center for developers, built with **Tauri 2 + Rust** on
-the backend and **React 19 + TypeScript + CodeMirror 6** on the frontend.
+A local-first desktop workspace for developers. **Tauri 2 + Rust** on the backend,
+**React 19 + TypeScript + CodeMirror 6** on the frontend, bundled as a native macOS
+app (5.6 MB, no runtime to install).
 
-It implements the Stage 1 foundation — application shell, project system, editor,
-terminal surface, settings and command palette — the Stage 2 AI workspace:
-streaming chat against OpenAI-compatible, Anthropic and Google endpoints, with
-keychain-held credentials and explicitly attached project context — and the Stage 3
-edit loop: the assistant proposes whole files, you review a diff line by line, and
-only then does anything reach disk, and you choose the model yourself.
+You open a folder and get a real code editor, a sandboxed terminal, a coding agent
+that edits files with your approval, full Git and GitHub workflows, editor/Docker
+tooling, five third-party integrations, local plugins, and one dashboard that shows
+the project at a glance.
 
 ---
 
-## What Stage 1 does
+## What it does
 
 | Area | Behaviour |
 | --- | --- |
-| **Window shell** | Native macOS window with overlay title bar, draggable header, custom nav, status bar, native app menu, and a quit guard that refuses to discard unsaved edits silently |
-| **Project system** | Open any local folder, lazy file tree, create/rename/delete files and folders, refresh, real recent projects, full keyboard navigation in the tree |
-| **Editor** | CodeMirror 6 with syntax highlighting (JS/TS, JSON, HTML, CSS, Markdown, Python, Rust, YAML), line numbers, bracket matching, folding, in-file search, multiple tabs, unsaved indicators, save / save all, reload from disk |
-| **File safety** | Saves compare the file's modification time and report a conflict instead of silently overwriting changes made outside the app |
-| **Session** | Window geometry, open tabs and the active file come back on relaunch; restored paths are re-validated through the Rust sandbox |
-| **Terminal** | Integrated panel with command history, `cd` within the project, and real command execution through a strict Rust allowlist (no shell) |
-| **Bottom panel** | Terminal, Problems, Output, file search and source control views with resizable height |
-| **Command palette** | `⌘K` commands, `⌘P` quick-open file search, keyboard-driven |
-| **Settings** | Appearance, editor, terminal, AI providers (full management), integrations, keyboard, security, about — persisted to disk |
-| **Theming** | Full dark and light themes plus five accent colours, driven by CSS variables |
-| **Layout** | Resizable sidebar and bottom panel, both keyboard adjustable |
+| **Window shell** | Native window with overlay title bar, activity rail navigation, status bar, native app menu, and a quit guard that refuses to discard unsaved edits |
+| **Projects** | Open any local folder, lazy file tree, create/rename/delete, real recent-projects list, full keyboard navigation |
+| **Editor** | CodeMirror 6 with syntax highlighting (JS/TS, JSON, HTML, CSS, Markdown, Python, Rust, YAML), tabs with per-file undo history, unsaved indicators, save/save-all, reload from disk |
+| **File safety** | Saves compare modification time and report a conflict instead of overwriting changes made outside the app |
+| **Session** | Open tabs, active file, theme and panel sizes come back on relaunch; restored paths are re-validated through the Rust sandbox |
+| **Terminal** | Command history, `cd` within the project, real execution through a strict Rust allowlist with no shell |
+| **Bottom panel** | Terminal, Problems, Output, Search, Source control, GitHub, Tools, Integrations, Dashboard — resizable, keyboard driven |
+| **Command palette** | `⌘K` commands, `⌘P` quick-open file search |
+| **AI chat** | Streaming chat against OpenAI, Anthropic, Google, DeepSeek, OpenRouter or any OpenAI-compatible endpoint; per-provider model, temperature, token cap and pricing; attach files or a whole-project snapshot as context |
+| **Edit review** | The assistant proposes whole files; you review a line-by-line diff and approve each one before anything reaches disk |
+| **Coding agent** | Ten tools (`read_file`, `search`, `list_dir`, `write_file`, `delete_file`, `run`, `run_tests`, `run_build`, `inspect_errors`, `finish`), a bounded step loop (12 by default, up to 40), approval gates for writes, deletes and risky commands, and a stop control that interrupts the run |
+| **Git** | Status, staged/unstaged/untracked, diffs, stage/unstage/discard, commit, checkout, create branch, delete (with an explicit force step), push, pull, fetch, merge, rebase, abort, conflict list, stash push/apply/pop/drop |
+| **GitHub** | Pull requests and issues for the open repository, read through your own `gh` CLI, so no token is stored by the app |
+| **Tools** | Open the project in VS Code, Cursor or Zed; list/start/stop Docker containers; detect project type and installed toolchain versions by running the real binaries |
+| **Integrations** | Figma, Linear, Jira, Notion and Slack — token-authenticated, read live data in the Integrations panel, and Slack can post a message after an explicit confirmation |
+| **Plugins** | JSON manifests dropped into a folder add commands to the palette that insert text into the editor. Manifests cannot run code |
+| **Dashboard** | Project, source control, environment, Docker and AI usage in one view |
+| **Usage analytics** | Token and cost totals per provider and model, grouped from recorded replies, with the price stored per reply so later price changes do not rewrite history |
+| **Settings** | Appearance, editor, terminal, AI providers, integrations, plugins, keyboard, security, about — persisted to disk |
+| **Theming** | Dark and light themes plus five accent colours, driven entirely by CSS variables |
 
-## AI workspace
-
-`⌘⇧A` (or the **AI** item in the top navigation) opens a resizable right-hand
-workspace. Replies stream from whichever provider is active: any OpenAI-compatible
-endpoint (OpenAI, DeepSeek, OpenRouter, custom), Anthropic, or Google Gemini.
-
-- **Credentials** are written to the OS keychain by the Rust layer, falling back to a
-  `0600` file only when the keychain is unavailable. The key never enters
-  `settings.json` and is never sent back to the UI — settings only reports presence.
-- **Context** is attached explicitly: the active file, every open tab, the whole
-  project, or the current editor selection. Assembly is budgeted at 24,000 characters
-  and the bar under the transcript always states what will be sent and its rough token
-  cost, including when a file had to be truncated.
-- **Replies** render as Markdown with token counts and a USD cost derived from the
-  provider's published per-million prices. Stop cancels between chunks; Retry drops
-  the failed turn and re-sends it. Each turn can be copied, and the last reply can be
-  regenerated without retyping the prompt.
-- **Conversations** persist across launches, keyed by `dcc.ai.chats`; a restored
-  transcript is replayed from stored state, never as a live stream.
-- **Providers** are managed in Settings → AI providers: add from the catalogue,
-  rename, reorder, enable or remove, and set model, endpoint, context window, price,
-  temperature and output cap per record. A disabled provider is never used, even when
-  it is the selected one.
-
-## Editing files from the workspace
-
-With **Allow file edits** on, the system prompt asks the model for one fenced
-```edit path=…``` block per changed file containing the complete new contents.
-
-- Each block becomes a **review card** in the transcript: path, `+added/−removed`
-  counts, and a **Review diff** view showing hunks with old and new line numbers.
-- **Apply** re-reads the file first. If it changed on disk since the assistant saw it,
-  the write is refused and you are asked before overwriting. An open tab is updated
-  in place and marked saved; a closed file opens so you can read it.
-- Paths are validated before they reach Rust: absolute paths, `..`, backslashes and
-  drive letters are rejected, and the Rust sandbox re-checks the path anyway.
-- A reply that is still streaming renders its blocks as plain code, so half a file can
-  never be applied. Turning edits off removes the protocol from the prompt entirely.
-
-There is still no autonomous agent loop or tool calling: each proposal is a single
-turn the user accepts or ignores.
-
-## Chats
-
-Every conversation owns its own stream, so several chats can run at the same time.
-Starting a reply in one chat never pauses another, switching away does not cancel
-anything, and the header shows how many are streaming.
-
-The chat surface can take the whole workspace instead of sharing it with the
-editor: use the expand control in the AI header, the **AI: expand chats to the
-main area** command (⌥⌘A), or **Dock to side** to return. In the full view a rail
-lists every conversation and marks the ones still streaming.
-
-## Choosing a model
-
-The AI panel has one model picker, and you are the only thing that decides what it
-uses. Every enabled provider appears as `Label · model`; the choice is saved with
-the rest of your settings and applies to the next chat turn and to agent runs.
-There is no classifier, no router model and no hidden second opinion: if the
-selected provider is disabled, the first enabled provider is used and the panel
-makes that visible.
-
-To use a different model, add a provider in Settings → AI providers, enable it and
-pick it in the panel. Model identifiers, base URLs, prices and sampling all live on
-the provider record, so switching models is a dropdown change rather than a code
-change. The agent uses the same pick — one setting, one model, no surprises.
-
-
-## Source control
-
-The Source control panel is a working git client for the open project. It lists
-staged, unstaged and untracked files, shows a per-file unified diff, stages and
-unstages individual files, discards working-tree changes after naming the exact
-path in a confirmation, commits what is staged, switches and creates branches,
-and pushes or pulls with ahead/behind counts.
-
-Every invocation is argv-only — no shell — and path arguments are validated as
-project-relative before they reach git, so the panel cannot operate outside the
-folder you opened. Push and pull run off the UI thread with
-`GIT_TERMINAL_PROMPT=0`, so they cannot hang on a credential prompt. Pull is
-fast-forward only: when histories diverge it reports that instead of inventing a
-merge. GitHub pull requests need a stored token and are not part of this stage.
+---
 
 ## Getting started
 
-The machine this project was set up on had no system Node.js, so a project-local
-toolchain was installed at `.tools/node` (gitignored). Every npm command needs it on
-`PATH`:
-
 ```bash
-export PATH="$PWD/.tools/node/bin:$PATH"
 npm install
-npm run tauri dev      # launches the desktop app
+npm run tauri dev          # full app with the Rust backend
 ```
 
-If you already have Node 20+ installed globally, plain `npm install && npm run tauri dev`
-works and `.tools/` can be deleted.
+A browser-only preview (`npm run dev`) renders the interface but has no backend, so
+files, Git and the terminal are unavailable there by design.
 
-Other useful commands:
+Build the app bundle:
 
 ```bash
-npm run build            # tsc --noEmit + vite production build
-npm run typecheck        # types only
-npm test                 # vitest: shortcuts, paths, languages, costs, Markdown, context budget, line diff, edit parsing, AI store lifecycle
-cd src-tauri && cargo test   # Rust tests: path sandbox, command allowlist, mtime conflicts, window geometry
+npx tauri build --bundles app
+open "src-tauri/target/release/bundle/macos/Developer Central.app"
 ```
 
-A browser tab can render the UI (`npm run dev`), but every filesystem action will
-report that the desktop bridge is unavailable. Use `npm run tauri dev` for real work.
-
-To produce and launch a packaged app (debug bundle, no installer):
+Checks used throughout development:
 
 ```bash
-npx tauri build --debug --bundles app
-open "src-tauri/target/debug/bundle/macos/Developer Central.app"
+npm run typecheck          # tsc --noEmit
+npm test                   # vitest
+cd src-tauri && cargo test --lib && cargo check
 ```
+
+---
+
+## Versioning
+
+Versions read `major.minor.NNN`:
+
+| Part | Meaning | Example |
+| --- | --- | --- |
+| `major` | Milestones, changed over time | `2.0.000` |
+| `minor` | New features or minor changes | `1.1.000` |
+| `NNN` | Bug-fix counter, zero padded to three digits | `1.0.001` |
+
+Cargo and the Tauri config reject leading zeros in semver, so the manifests hold
+`1.1.1` and the app pads the patch group for display (`1.1.001`). Bump the patch for
+fixes, the middle group for features, the major group for milestones — in
+`package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and the About
+fallback in `src/components/settings/SettingsDialog.tsx`.
 
 ---
 
 ## Architecture
 
 ```
-src/
-  App.tsx                 composition root: shell, shortcuts, overlays
-  types.ts                shared types mirroring the Rust structs
+src/                        React frontend
   components/
-    layout/               TitleBar, StatusBar
-    sidebar/              Explorer sidebar, plus SearchPanel and GitPanel hosted in the bottom panel
-    explorer/             Explorer + recursive TreeNode
-    editor/               EditorTabs, EditorArea, CodeEditor, WelcomeView
-    ai/                   AiPanel (transcript, composer, context bar), MarkdownView, EditProposalCard (diff review + apply)
-    panel/                BottomPanel, TerminalPanel, ProblemsPanel, OutputPanel
-    palette/              CommandPalette (commands + files)
-    settings/             SettingsDialog with all sections
-    ui/                   Icon, SplitPane, Modal, DialogHost, Toasts
-  commands/registry.ts    single source of truth for commands + shortcuts
-  editor/                 CodeMirror theme, per-tab state cache and view bridge
-  hooks/                  global keyboard accelerators, quit guard, session persistence
-  lib/                    shortcut parsing/formatting, language detection, path helpers, session snapshot
-  services/backend.ts     the only module that calls Tauri `invoke`
-  services/ai.ts          streaming bridge, credential helpers, payload builder
-  services/edits.ts       applies an accepted proposal with conflict detection
-  state/aiStore.ts        conversations, streaming transcript, context, usage totals
-  lib/diff.ts             LCS line diff, hunks and stats
-  lib/ai/                 provider presets and resolution, cost estimation, context
-                          assembly, Markdown, edit-block parsing and the edit protocol
-  state/                  zustand app store and promise-based dialogs
-  styles/                 design tokens + global stylesheet
+    ai/                     chat workspace, agent activity, edit proposals, usage dashboard
+    editor/                 CodeMirror instance, tabs, welcome view
+    explorer/               file tree with keyboard navigation
+    layout/                 activity rail, title bar, status bar
+    palette/                ⌘K command palette
+    panel/                  bottom panel: terminal, problems, output, dashboard
+    settings/               settings dialog with every section
+    sidebar/                source control, GitHub, tools, integrations
+    ui/                     shared primitives (Icon, Modal, dialogs)
+  commands/registry.ts      every palette command and its shortcut
+  lib/ai/                   provider presets, agent tool protocol, cost maths, analytics
+  services/backend.ts       the only module that calls Tauri commands
+  state/                    zustand stores: app, AI, agent, plugins, dialogs
+  styles/                   tokens + global CSS
 
-src-tauri/src/
-  lib.rs                  builder, state, command registration
-  state.rs                project root held in Rust
-  paths.rs                path canonicalisation / sandbox helpers (+ tests)
-  window_state.rs         window geometry save/restore with monitor clamping (+ tests)
-  ai/                     provider-agnostic SSE streaming, cancellation, chunk parsing
-  commands/               project, filesystem, terminal, settings, system, ai
-  services/git.rs         real branch/HEAD read from .git
-  services/secrets.rs     OS keychain credential storage with a 0600 file fallback
-  services/shell.rs       guarded command runner (+ tests)
+src-tauri/src/              Rust backend
+  ai/                       request building and streaming for each provider kind
+  commands/                 one module per surface, registered in lib.rs
+  services/
+    git.rs                  git workflows, argv only, no shell
+    github.rs               `gh` CLI wrapper, JSON parsing
+    shell.rs                command parsing, allowlist and permission classification
+    secrets.rs              OS keychain storage with a 0600 fallback
+    tools.rs                editors, Docker, environment detection
+    integrations.rs         Figma, Linear, Jira, Notion, Slack API calls
+    plugins.rs              plugin manifest discovery and validation
+  migrate.rs                one-time data move from the previous bundle identifier
+  state.rs                  the project root, held only in Rust
+  window_state.rs           window geometry persistence
 ```
 
-### Design boundaries
-
-- **No component talks to Tauri directly.** `services/backend.ts` wraps every command,
-  so the IPC surface is typed and auditable in one place.
-- **The UI never decides what is safe.** The Rust layer owns the project root, validates
-  every path and enforces the command allowlist. A malicious or buggy frontend cannot
-  read outside the open folder.
-- **State is centralised** in a single zustand store; components subscribe to the slices
-  they render, so keystrokes do not re-render the whole tree.
-- **Editor state is cached per tab.** Undo history, selection and scroll survive tab
-  switches, and closing a tab releases its state.
-- **Settings have one shape** (`Settings` in Rust + `Settings` in TS) and one writer,
-  with a debounce so typing in a field does not hammer the disk.
+The frontend never calls `invoke` directly: `src/services/backend.ts` is the single
+boundary, so command names and argument shapes live in one place. The project root
+lives only in Rust, so the UI cannot widen the sandbox it operates in.
 
 ---
 
-## Security model (Stage 1)
+## Security model
 
-- Every filesystem path is resolved against the open project root, canonicalised, and
-  rejected if it escapes (`paths::inside_root`).
-- Writes to new files validate the *parent* directory, so symlink escapes still fail.
-- Single-segment names for create/rename reject `/`, `\`, `..` and NUL.
-- Terminal commands are parsed into argv and executed **without a shell**:
-  - metacharacters (`| ; & $ \` > < * ? ~ ( ) { }`) are rejected outright,
-  - the binary must be on a read-only allowlist,
-  - `git` is limited to `status|branch|log|diff|show|rev-parse|remote|describe`,
-  - absolute paths and `..` are refused,
-  - working directory is confined to the project,
-  - 15 second timeout, 200 KB output cap, stdin closed, git pager disabled.
-- Text files over 2 MB and binary files are refused rather than loaded.
-- CSP is set in `tauri.conf.json`; there is no network access in Stage 1.
-
-This is deliberately narrower than a real shell. A sandboxed PTY replaces it in a
-later stage.
-
----
-
-## Keyboard shortcuts
-
-| Shortcut | Action |
-| --- | --- |
-| `⌘K` / `Ctrl+K` | Command palette |
-| `⌘P` / `Ctrl+P` | Go to file |
-| `⌘O` | Open project folder |
-| `⌘S` / `⌘⌥S` | Save file / save all |
-| `⌘N` | New file |
-| `⌘W` | Close editor |
-| `⌘B` | Toggle sidebar |
-| `⌘⇧A` / `Ctrl+Shift+A` | Toggle the AI workspace |
-| `` ⌘` `` | Toggle bottom panel |
-| `⌘⇧E` / `⌘⇧F` / `⌘⇧G` | Show explorer / open search / open source control |
-| `⌘F`, `⌘G` | Find in file, go to line |
-| `⌘,` | Settings |
-| `⌘⌥←` / `⌘⌥→` | Previous / next editor |
-| `↑ ↓ ← →`, `Home`, `End` | Move through the file tree |
-
-Split handles are focusable: `←/→` or `↑/↓` resize, `Shift` moves faster.
+- **Project sandbox.** Every read and write is canonicalised and checked against the
+  open project root, including symlink escapes. Paths outside it are refused.
+- **No shell, ever.** Commands are split into argv, so pipes, redirection,
+  substitution and globbing are rejected outright, and arguments may not leave the
+  project. Commands run with `GIT_TERMINAL_PROMPT=0` and no stdin.
+- **Permission classes.** Read-only and build/test commands run freely; anything that
+  can delete, overwrite, publish or execute project code is classified `Confirm` and
+  runs only after you approve the exact command. `find -delete`/`-exec` and
+  `git remote set-url` fall into that class.
+- **Bounded output and time.** Commands stop after 15 seconds (whole process group,
+  so child processes die too) and output is capped at 200 KB before it reaches the UI.
+- **Credentials.** API keys and integration tokens are written to the OS keychain by
+  Rust and never returned to the frontend — the UI only learns whether one exists.
+  A `0600` `secrets.json` is used only when the keychain is unavailable. GitHub access
+  goes through your own `gh`, so the app never holds a GitHub token.
+- **External requests** go to fixed, allowlisted hosts per service; the only
+  user-supplied URL is the Jira instance, which must be plain `https` with no
+  credentials embedded.
+- **Plugins cannot execute anything.** A manifest is data: it declares palette
+  commands that insert text. Manifests are validated strictly and invalid ones are
+  skipped.
 
 ---
 
 ## Persistence
 
-- **Settings and recent projects:** `settings.json` in the OS app config directory
-  (`~/Library/Application Support/com.developercentral/` on macOS), written by Rust.
-- **Window size and position:** `window.json` in the same config directory, written by
-  Rust on quit and replayed only where the origin still overlaps a current monitor.
-- **Open tabs:** a session snapshot in `localStorage` (`dcc.session`), replayed only for
-  the same project and only after every path is re-read through the sandbox.
+- **Settings and recent projects:** `settings.json` in
+  `~/Library/Application Support/com.developercentral/`, written by Rust.
+- **Window size and position:** `window.json` in the same directory, written on quit
+  and replayed only where the origin still overlaps a current monitor.
+- **Plugins:** JSON manifests in `plugins/` inside the same directory.
+- **Open tabs:** a session snapshot in `localStorage` (`dcc.session`), replayed only
+  for the same project and after every path is re-read through the sandbox.
 - **Theme, accent, panel sizes:** `localStorage`, so the first paint is correct before
   Rust responds.
+- **Keys and tokens:** OS keychain, generic-password items under
+  `com.developercentral.ai`, one item per provider or service id.
 
-AI credentials live in the OS keychain (generic-password items under
-`com.developercentral.ai`), with a `0600` `secrets.json` fallback when the keychain
-is unavailable. They never enter the settings file.
-
-On first launch after the rename, `migrate.rs` moves the previous
-`com.devcommand.center` data across: the support directory, WebKit's
-`localStorage` (open tabs, theme, layout, AI conversations) and each keychain
-item, which is read back before the old copy is removed. A marker file in the
-new directory keeps it to a single run.
+The app previously shipped as *Dev Command Center* under the identifier
+`com.devcommand.center`. On first launch after the rename, `migrate.rs` moves the
+support directory, WebKit's `localStorage` and each keychain item across; nothing is
+overwritten, and an old keychain item is removed only after the new copy reads back.
+A marker file keeps that to a single run.
 
 ---
 
-## What is intentionally not here
+## Keyboard
 
-Not implemented: agent tool calling and autonomous multi-step loops, semantic code
-indexing, git staging and commits, extensions, automations, and a real PTY. Edits are
-single-turn proposals a human applies. The Problems panel says so plainly rather than
-showing fabricated diagnostics.
+| Shortcut | Action |
+| --- | --- |
+| `⌘K` / `Ctrl+K` | Command palette |
+| `⌘P` / `Ctrl+P` | Go to file |
+| `⌘S` | Save file |
+| `⌘N` | New file |
+| `⌘W` | Close editor |
+| `` ⌘` `` | Toggle terminal panel |
+| `⌘B` | Toggle sidebar |
+| `⌘,` | Settings |
+| `⌘Q` | Quit (guarded when there are unsaved changes) |
 
-## Versioning
+CodeMirror handles its own editing keys — including undo/redo, which the app menu
+deliberately leaves alone so editor history is not clobbered.
 
-Versions are `x.y.z`. A minor change bumps the patch (`0.4.0` → `0.4.1`); a major
-change bumps the minor and resets the patch (`0.4.1` → `0.5.0`). `package.json`,
-`tauri.conf.json`, `Cargo.toml` and the About panel move together.
+---
+
+## Integrations setup
+
+Each token is pasted in **Settings → Integrations** and stored in the keychain:
+
+| Service | Token |
+| --- | --- |
+| Figma | Personal access token (Figma → Settings → Security) |
+| Linear | Personal API key (Linear → Settings → API) |
+| Jira | Atlassian API token, entered as `email:api-token`, plus your instance URL |
+| Notion | Internal integration token, with pages shared to that integration |
+| Slack | User token (`xoxp-…`) with `channels:read` and `chat:write` |
+
+GitHub needs the `gh` CLI installed and signed in (`gh auth login`); the GitHub panel
+explains this instead of failing silently when it is missing. Editor launching needs
+the editor's command-line launcher on your `PATH`.
+
+---
+
+## Plugins
+
+Drop a manifest into `~/Library/Application Support/com.developercentral/plugins/`
+and restart. `example-plugin.json` in the repository root is a working sample:
+
+```json
+{
+  "id": "snippets",
+  "name": "Snippets",
+  "version": "1.0.0",
+  "description": "Common text snippets for the editor.",
+  "commands": [{ "id": "todo", "title": "Insert TODO", "insert": "TODO: " }]
+}
+```
+
+Each enabled command appears in `⌘K` and inserts its text at the cursor in the active
+editor. Toggle plugins in **Settings → Plugins**.
