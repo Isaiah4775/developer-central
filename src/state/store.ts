@@ -400,6 +400,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
       get().pushOutput("info", `Opened project ${project.path}`);
       get().toast("success", `Opened ${project.name}`);
       await get().restoreSession(project.path);
+      // With no file open the chat owns the workspace; opening a file docks it.
+      if (get().tabs.length === 0) get().setChatFullscreen(true);
     } catch (error) {
       get().toast("error", backend.errorMessage(error));
       get().pushOutput("error", `Could not open project: ${backend.errorMessage(error)}`);
