@@ -7,6 +7,7 @@ import { costOf, formatTokens, formatUsd } from "@/lib/ai/cost";
 import { resolveProvider } from "@/lib/ai/providers";
 import { isAgentBusy, useAgentStore } from "@/state/agentStore";
 import { useAiStore } from "@/state/aiStore";
+import { UsageDashboard } from "@/components/ai/UsageDashboard";
 import { useAppStore } from "@/state/store";
 import type { ChatMessage } from "@/types";
 
@@ -115,6 +116,7 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
 
   const [draft, setDraft] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [showUsage, setShowUsage] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
 
   const enabledProviders = providers.filter((item) => item.enabled);
@@ -431,10 +433,16 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
           aria-label={agent.enabled ? "Task for the agent" : "Message the assistant"}
         />
         <div className="ai-input__actions">
-          <span className="ai-input__usage">
+          <button
+            type="button"
+            className="btn btn--sm ai-input__usage"
+            onClick={() => setShowUsage((open) => !open)}
+            aria-expanded={showUsage}
+          >
             {formatTokens(ai.usage.total.inputTokens + ai.usage.total.outputTokens)} tokens ·{" "}
             {formatUsd(sessionCost)}
-          </span>
+          </button>
+          {showUsage ? <UsageDashboard onClose={() => setShowUsage(false)} /> : null}
           {streaming ? (
             <button
               className="btn btn--sm btn--danger"
