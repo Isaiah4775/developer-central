@@ -12,8 +12,26 @@ pub struct AppInfo {
     pub runtime: String,
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_shows_a_three_digit_bug_fix_counter() {
+        assert_eq!(display_version(0, 0, 1), "1.0.000");
+        assert_eq!(display_version(34, 2, 1), "1.2.034");
+        assert_eq!(display_version(1234, 0, 1), "1.0.1234");
+    }
+}
+
 /// Save geometry, then quit through the app handle so the process, menu and
 /// webview all shut down together. The frontend guards this with a save check.
+/// major.minor.NNN, where NNN is the zero-padded bug-fix counter. The leading
+/// zeros are display only, since semver does not allow them.
+fn display_version(patch: u64, minor: u64, major: u64) -> String {
+    format!("{major}.{minor}.{patch:03}")
+}
+
 #[tauri::command]
 pub fn exit_app(app: AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -25,9 +43,15 @@ pub fn exit_app(app: AppHandle) {
 #[tauri::command]
 pub fn app_info(app: AppHandle) -> AppInfo {
     let package = app.package_info();
+    let config = app.config();
+    let name = config
+        .product_name
+        .clone()
+        .unwrap_or_else(|| package.name.clone());
+    let version = display_version(package.version.patch, package.version.minor, package.version.major);
     AppInfo {
-        name: package.name.clone(),
-        version: package.version.to_string(),
+        name,
+        version,
         tauri_version: tauri::VERSION.to_string(),
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),

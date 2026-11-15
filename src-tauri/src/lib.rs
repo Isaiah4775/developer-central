@@ -17,11 +17,11 @@ use tauri::{Emitter, Manager};
 fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Menu<R>> {
     let about = PredefinedMenuItem::about(
         app,
-        Some("About Dev Command Center"),
+        Some("About Developer Central"),
         Some(AboutMetadata {
-            name: Some("Dev Command Center".into()),
+            name: Some("Developer Central".into()),
             version: Some(env!("CARGO_PKG_VERSION").into()),
-            comments: Some("A local-first desktop command center for developers.".into()),
+            comments: Some("A local-first desktop workspace for developers.".into()),
             ..Default::default()
         }),
     )?;
@@ -29,14 +29,14 @@ fn build_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Men
     let quit = MenuItem::with_id(
         app,
         "app:quit",
-        "Quit Dev Command Center",
+        "Quit Developer Central",
         true,
         Some("CmdOrCtrl+Q"),
     )?;
 
     let app_menu = Submenu::with_items(
         app,
-        "Dev Command Center",
+        "Developer Central",
         true,
         &[
             &about,
@@ -147,5 +147,5 @@ pub fn run() {
             commands::plugins::plugin_set_enabled,
         ])
         .run(tauri::generate_context!())
-        .expect("failed to start Dev Command Center");
+        .expect("failed to start Developer Central");
 }

@@ -278,7 +278,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     {
       id: nextId("line"),
       kind: "notice",
-      text: "Dev Command Center terminal — safe mode (Stage 1).",
+      text: "Developer Central terminal — safe mode (Stage 1).",
     },
     {
       id: nextId("line"),
@@ -347,7 +347,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       };
       applyTheme(merged.theme, merged.accent);
       set({ settings: merged, info, ready: true, runtime: "desktop" });
-      get().pushOutput("info", `Dev Command Center ${info.version} ready on ${info.os}/${info.arch}`);
+      get().pushOutput("info", `Developer Central ${info.version} ready on ${info.os}/${info.arch}`);
 
       const project = await backend.currentProject();
       if (project) {

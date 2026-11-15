@@ -18,7 +18,7 @@ export function TitleBar() {
         <span className="logo" aria-hidden="true">
           ◆
         </span>
-        <span className="titlebar__appname">Dev Command Center</span>
+        <span className="titlebar__appname">Developer Central</span>
         {project ? (
           <span className="titlebar__project" title={project.path}>
             {project.name}

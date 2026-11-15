@@ -1061,13 +1061,13 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Application</div>
                 <div className="settings__row-control">
-                  <span className="chip">{info?.name ?? "Dev Command Center"}</span>
+                  <span className="chip">{info?.name ?? "Developer Central"}</span>
                 </div>
               </div>
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "0.10.1"}</span>
+                  <span className="chip mono">{info?.version ?? "1.0.000"}</span>
                 </div>
               </div>
               <div className="settings__row">

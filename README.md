@@ -1,4 +1,4 @@
-# Dev Command Center
+# Developer Central
 
 A local-first desktop command center for developers, built with **Tauri 2 + Rust** on
 the backend and **React 19 + TypeScript + CodeMirror 6** on the frontend.
@@ -142,7 +142,7 @@ To produce and launch a packaged app (debug bundle, no installer):
 
 ```bash
 npx tauri build --debug --bundles app
-open "src-tauri/target/debug/bundle/macos/Dev Command Center.app"
+open "src-tauri/target/debug/bundle/macos/Developer Central.app"
 ```
 
 ---

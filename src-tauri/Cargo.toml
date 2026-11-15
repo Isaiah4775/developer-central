@@ -1,8 +1,8 @@
 [package]
 name = "dev-command-center"
-version = "0.10.1"
+version = "1.0.0"
 description = "Premium desktop AI developer command center"
-authors = ["Dev Command Center"]
+authors = ["Developer Central"]
 edition = "2021"
 rust-version = "1.77"
 

@@ -75,7 +75,7 @@ export default function App() {
     return (
       <div className="boot">
         <span className="logo">◆</span>
-        <p>Starting Dev Command Center…</p>
+        <p>Starting Developer Central…</p>
       </div>
     );
   }
