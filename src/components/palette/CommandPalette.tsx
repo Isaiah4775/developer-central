@@ -4,6 +4,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { formatShortcut } from "@/lib/keys";
 import { searchFiles } from "@/services/backend";
 import { useAppStore } from "@/state/store";
+import { usePluginStore } from "@/state/pluginStore";
 import type { SearchHit } from "@/types";
 
 const CATEGORY_ICONS: Record<string, IconName> = {
@@ -30,7 +31,8 @@ function buildCommands(query: string): PaletteItem[] {
   const needle = query.trim().toLowerCase();
   const state = useAppStore.getState();
 
-  return COMMANDS.filter((command) => {
+  const all = [...COMMANDS, ...usePluginStore.getState().commands];
+  return all.filter((command) => {
     if (command.when && !command.when(state)) return false;
     if (!needle) return true;
     const haystack = `${command.title} ${command.category} ${command.hint ?? ""}`.toLowerCase();

@@ -140,6 +140,11 @@ pub fn run() {
             commands::ai::ai_secret_set,
             commands::ai::ai_secret_status,
             commands::ai::ai_secret_clear,
+            commands::integrations::integration_status,
+            commands::integrations::integration_items,
+            commands::integrations::slack_post_message,
+            commands::plugins::plugins_list,
+            commands::plugins::plugin_set_enabled,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start Dev Command Center");

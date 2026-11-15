@@ -4,6 +4,7 @@ import { TerminalPanel } from "@/components/panel/TerminalPanel";
 import { GitHubPanel } from "@/components/sidebar/GitHubPanel";
 import { GitPanel } from "@/components/sidebar/GitPanel";
 import { ToolsPanel } from "@/components/sidebar/ToolsPanel";
+import { IntegrationsPanel } from "@/components/sidebar/IntegrationsPanel";
 import { SearchPanel } from "@/components/sidebar/SearchPanel";
 import { Icon } from "@/components/ui/Icon";
 import { useAppStore } from "@/state/store";
@@ -17,6 +18,7 @@ const TABS: { id: PanelView; label: string }[] = [
   { id: "git", label: "Source control" },
   { id: "github", label: "GitHub" },
   { id: "tools", label: "Tools" },
+  { id: "integrations", label: "Integrations" },
 ];
 
 export function BottomPanel() {
@@ -96,6 +98,7 @@ export function BottomPanel() {
         {panelView === "git" ? <GitPanel /> : null}
         {panelView === "github" ? <GitHubPanel /> : null}
         {panelView === "tools" ? <ToolsPanel /> : null}
+        {panelView === "integrations" ? <IntegrationsPanel /> : null}
       </div>
     </section>
   );

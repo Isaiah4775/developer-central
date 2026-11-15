@@ -16,6 +16,25 @@ pub struct Settings {
     pub terminal: TerminalSettings,
     pub ai: AiSettings,
     pub recent_projects: Vec<String>,
+    /// Non-secret integration configuration (tokens live in the keychain).
+    #[serde(default)]
+    pub integrations: IntegrationsSettings,
+    /// Plugin ids the user turned off in Settings → Plugins.
+    #[serde(default)]
+    pub disabled_plugins: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct IntegrationsSettings {
+    /// Jira cloud instance, e.g. https://your-domain.atlassian.net
+    pub jira_base_url: String,
+}
+
+impl Default for IntegrationsSettings {
+    fn default() -> Self {
+        Self { jira_base_url: String::new() }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -114,6 +133,8 @@ impl Default for Settings {
             terminal: TerminalSettings::default(),
             ai: AiSettings::default(),
             recent_projects: Vec::new(),
+            integrations: IntegrationsSettings::default(),
+            disabled_plugins: Vec::new(),
         }
     }
 }

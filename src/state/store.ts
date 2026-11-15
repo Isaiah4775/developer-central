@@ -72,6 +72,8 @@ export const DEFAULT_SETTINGS: Settings = {
     apiKey: "",
   },
   recentProjects: [],
+  integrations: { jiraBaseUrl: "" },
+  disabledPlugins: [],
 };
 
 export function applyTheme(theme: ThemeName, accent: AccentName): void {

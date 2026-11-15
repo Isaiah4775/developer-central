@@ -17,6 +17,9 @@ import type {
   EnvironmentReport,
   GitHubItem,
   GitHubStatus,
+  IntegrationItem,
+  IntegrationStatus,
+  PluginList,
   GitInfo,
   GitStatus,
   ProjectInfo,
@@ -344,4 +347,35 @@ export async function appInfo(): Promise<AppInfo> {
 export async function exitApp(): Promise<void> {
   assertDesktop();
   return invoke<void>("exit_app");
+}
+
+/* ----------------------------- integrations ------------------------------- */
+/* Tokens are stored by the existing ai_secret_* commands under the service
+ * name (figma, linear, jira, notion, slack); only presence is reported. */
+
+export async function integrationStatus(kind: string): Promise<IntegrationStatus> {
+  assertDesktop();
+  return invoke<IntegrationStatus>("integration_status", { kind });
+}
+
+export async function integrationItems(kind: string): Promise<IntegrationItem[]> {
+  assertDesktop();
+  return invoke<IntegrationItem[]>("integration_items", { kind });
+}
+
+export async function slackPostMessage(channel: string, message: string): Promise<void> {
+  assertDesktop();
+  return invoke<void>("slack_post_message", { channel, message });
+}
+
+/* -------------------------------- plugins --------------------------------- */
+
+export async function pluginsList(): Promise<PluginList> {
+  assertDesktop();
+  return invoke<PluginList>("plugins_list");
+}
+
+export async function pluginSetEnabled(id: string, enabled: boolean): Promise<void> {
+  assertDesktop();
+  return invoke<void>("plugin_set_enabled", { id, enabled });
 }

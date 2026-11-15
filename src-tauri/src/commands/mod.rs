@@ -1,6 +1,8 @@
 pub mod ai;
 pub mod filesystem;
 pub mod git;
+pub mod integrations;
+pub mod plugins;
 pub mod project;
 pub mod settings;
 pub mod system;

@@ -1,0 +1,18 @@
+{
+  "id": "snippets",
+  "name": "Snippets",
+  "version": "1.0.0",
+  "description": "Common text snippets for the editor.",
+  "commands": [
+    {
+      "id": "todo",
+      "title": "Insert TODO",
+      "insert": "TODO: "
+    },
+    {
+      "id": "header",
+      "title": "Insert file header",
+      "insert": "// Dev Command Center\n\n"
+    }
+  ]
+}

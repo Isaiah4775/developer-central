@@ -4,6 +4,7 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { formatShortcut } from "@/lib/keys";
 import { useAppStore } from "@/state/store";
+import { usePluginStore } from "@/state/pluginStore";
 import type {
   AccentName,
   AiProviderConfig,
@@ -28,6 +29,7 @@ type SectionId =
   | "terminal"
   | "ai"
   | "integrations"
+  | "plugins"
   | "keyboard"
   | "security"
   | "about";
@@ -38,6 +40,7 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName }[] = [
   { id: "terminal", label: "Terminal", icon: "terminal" },
   { id: "ai", label: "AI providers", icon: "sparkles" },
   { id: "integrations", label: "Integrations", icon: "plug" },
+  { id: "plugins", label: "Plugins", icon: "box" },
   { id: "keyboard", label: "Keyboard", icon: "keyboard" },
   { id: "security", label: "Security", icon: "shield" },
   { id: "about", label: "About", icon: "info" },
@@ -52,11 +55,31 @@ const ACCENTS: { id: AccentName; hue: number; label: string }[] = [
 ];
 
 const INTEGRATIONS = [
-  { name: "GitHub", hint: "Pull requests, checks and review threads" },
-  { name: "Linear", hint: "Issues and project cycles" },
-  { name: "Jira", hint: "Tickets and sprint status" },
-  { name: "Slack", hint: "Notifications and team threads" },
-  { name: "MCP servers", hint: "Model Context Protocol tool servers" },
+  {
+    id: "figma",
+    name: "Figma",
+    hint: "Personal access token from Figma → Settings → Security. Shows your projects.",
+  },
+  {
+    id: "linear",
+    name: "Linear",
+    hint: "Personal API key from Linear → Settings → API. Shows recent issues.",
+  },
+  {
+    id: "jira",
+    name: "Jira",
+    hint: "Atlassian API token from id.atlassian.com, entered as email:api-token. Shows your assigned issues.",
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    hint: "Internal integration token from notion.so/my-integrations. Shows pages and databases shared with it.",
+  },
+  {
+    id: "slack",
+    name: "Slack",
+    hint: "User token (xoxp-…) from a Slack app with channels:read and chat:write. Lists channels and can post.",
+  },
 ];
 
 function Switch({
@@ -208,6 +231,167 @@ function ProviderKey({ provider }: { provider: AiProviderConfig | null }) {
         {note ? ` ${note}` : ""}
       </span>
     </div>
+  );
+}
+
+/** Token field for an integration. Stored in the OS keychain under the service
+ * id by the same credential commands the AI providers use. */
+function TokenField({ id, name, hint }: { id: string; name: string; hint: string }) {
+  const [stored, setStored] = useState<boolean | null>(null);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStored(null);
+    setValue("");
+    setNote(null);
+    if (!isDesktop) {
+      setStored(false);
+      return;
+    }
+    hasProviderKey(id)
+      .then((present) => {
+        if (!cancelled) setStored(present);
+      })
+      .catch(() => {
+        if (!cancelled) setStored(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const save = async (): Promise<void> => {
+    const token = value.trim();
+    if (!token) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      await saveProviderKey(id, token);
+      setStored(true);
+      setValue("");
+      setNote("Saved to the system keychain.");
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forget = async (): Promise<void> => {
+    setBusy(true);
+    setNote(null);
+    try {
+      await clearProviderKey(id);
+      setStored(false);
+      setNote("Token removed.");
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={`integration-token-${id}`}>
+        {name} token
+      </label>
+      <div className="row">
+        <input
+          id={`integration-token-${id}`}
+          className="input"
+          type="password"
+          value={value}
+          placeholder={stored ? "Token saved — paste a new one to replace it" : `Paste the ${name} token`}
+          onChange={(event) => setValue(event.target.value)}
+          spellCheck={false}
+          autoComplete="off"
+          disabled={!isDesktop || busy}
+        />
+        <button
+          className="btn btn--sm"
+          onClick={() => void save()}
+          disabled={!isDesktop || busy || value.trim().length === 0}
+        >
+          Save
+        </button>
+        {stored ? (
+          <button className="btn btn--sm btn--ghost" onClick={() => void forget()} disabled={busy}>
+            Remove
+          </button>
+        ) : null}
+      </div>
+      <span className="field__hint">
+        {hint}
+        {!isDesktop
+          ? " Tokens can only be stored from the desktop app."
+          : stored === null
+            ? " Checking the keychain…"
+            : stored
+              ? " Stored in the OS keychain. It never enters settings.json and is never sent back to the UI."
+              : ` No token saved for ${name} yet.`}
+        {note ? ` ${note}` : ""}
+      </span>
+    </div>
+  );
+}
+
+/** Local plugins: JSON manifests in the plugins folder. Each enabled plugin's
+ * commands appear in the command palette and insert text into the editor. */
+function PluginsSection() {
+  const dir = usePluginStore((state) => state.dir);
+  const plugins = usePluginStore((state) => state.plugins);
+  const setEnabled = usePluginStore((state) => state.setEnabled);
+  const [note, setNote] = useState<string | null>(null);
+
+  const toggle = async (id: string, enabled: boolean): Promise<void> => {
+    setNote(null);
+    try {
+      await setEnabled(id, enabled);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  return (
+    <>
+      <h2 className="settings__section-title">Plugins</h2>
+      <p className="settings__section-sub">
+        Drop a manifest JSON file into the plugins folder below, then restart
+        the app. A manifest declares commands that insert text into the active
+        editor; plugins cannot run code.
+      </p>
+      <div className="settings__group">
+        {dir ? (
+          <Row label="Plugins folder" hint={dir}>
+            <span className="chip mono">.json</span>
+          </Row>
+        ) : null}
+        {plugins.length === 0 ? (
+          <Row label="No plugins installed" hint="Add a manifest JSON file to the folder above.">
+            <span className="chip">None</span>
+          </Row>
+        ) : (
+          plugins.map((plugin) => (
+            <Row
+              key={plugin.id}
+              label={`${plugin.name}${plugin.version ? ` ${plugin.version}` : ""}`}
+              hint={`${plugin.description || `${plugin.commands.length} command(s) — `}${plugin.commands.map((c) => c.title).join(", ")}`}
+            >
+              <Switch
+                checked={plugin.enabled}
+                onChange={(checked) => void toggle(plugin.id, checked)}
+                label={`Enable ${plugin.name}`}
+              />
+            </Row>
+          ))
+        )}
+      </div>
+      {note ? <p className="field__hint">{note}</p> : null}
+    </>
   );
 }
 
@@ -769,21 +953,47 @@ export function SettingsDialog() {
           <>
             <h2 className="settings__section-title">Integrations</h2>
             <p className="settings__section-sub">
-              These connectors are planned; none are active in Stage 1.
+              Connect Figma, Linear, Jira, Notion and Slack. Tokens go to the OS
+              keychain; the Integrations panel in the bottom drawer shows live
+              data from each connected service.
             </p>
             <div className="settings__group">
               {INTEGRATIONS.map((integration) => (
-                <Row
-                  key={integration.name}
-                  label={integration.name}
+                <TokenField
+                  key={integration.id}
+                  id={integration.id}
+                  name={integration.name}
                   hint={integration.hint}
-                >
-                  <span className="chip">Planned</span>
-                </Row>
+                />
               ))}
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor="jira-base-url">
+                Jira instance URL
+              </label>
+              <input
+                id="jira-base-url"
+                className="input"
+                value={settings.integrations.jiraBaseUrl}
+                placeholder="https://your-domain.atlassian.net"
+                onChange={(event) =>
+                  update((current) => ({
+                    ...current,
+                    integrations: { jiraBaseUrl: event.target.value },
+                  }))
+                }
+                spellCheck={false}
+                autoComplete="off"
+              />
+              <span className="field__hint">
+                The https host of your Jira cloud site. Required for the Jira token above to work.
+              </span>
             </div>
           </>
         );
+
+      case "plugins":
+        return <PluginsSection />;
 
       case "keyboard":
         return (
@@ -884,7 +1094,7 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "0.8.0"}</span>
+                  <span className="chip mono">{info?.version ?? "0.9.0"}</span>
                 </div>
               </div>
               <div className="settings__row">

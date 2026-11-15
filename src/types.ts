@@ -189,6 +189,8 @@ export interface Settings {
   terminal: TerminalSettings;
   ai: AiSettings;
   recentProjects: string[];
+  integrations: { jiraBaseUrl: string };
+  disabledPlugins: string[];
 }
 
 export interface EditorTab {
@@ -207,7 +209,46 @@ export interface EditorTab {
   cursorColumn: number;
 }
 
-export type PanelView = "terminal" | "problems" | "output" | "search" | "git" | "github" | "tools";
+export type PanelView = "terminal" | "problems" | "output" | "search" | "git" | "github" | "tools" | "integrations";
+
+/* ------------------------------ integrations ------------------------------ */
+
+export type IntegrationKind = "figma" | "linear" | "jira" | "notion" | "slack";
+
+export interface IntegrationStatus {
+  connected: boolean;
+  account: string;
+}
+
+export interface IntegrationItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  state: string;
+}
+
+/* -------------------------------- plugins --------------------------------- */
+
+export interface PluginCommandDef {
+  id: string;
+  title: string;
+  insert: string;
+}
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  enabled: boolean;
+  commands: PluginCommandDef[];
+}
+
+export interface PluginList {
+  dir: string;
+  plugins: PluginInfo[];
+}
 
 export interface ToastMessage {
   id: string;

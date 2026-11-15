@@ -17,6 +17,7 @@ import { useAppLifecycle } from "@/hooks/useAppLifecycle";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useSessionPersistence } from "@/hooks/useSessionPersistence";
 import { useAiStore } from "@/state/aiStore";
+import { usePluginStore } from "@/state/pluginStore";
 import { useAppStore } from "@/state/store";
 
 /** Editor column: open tabs, the editor, and the collapsible bottom panel. */
@@ -67,6 +68,7 @@ export default function App() {
     // Conversations and token totals survive a reload; the transcript itself is
     // only ever rendered from stored state, never replayed as a live stream.
     useAiStore.getState().bootstrap();
+    void usePluginStore.getState().load();
   }, [bootstrap]);
 
   if (!ready) {
