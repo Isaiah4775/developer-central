@@ -9,7 +9,7 @@ interface GitOperationsProps {
   conflicts: string[];
   stashes: string[];
   disabled: boolean;
-  onRun: (label: string, action: () => Promise<string>) => Promise<void>;
+  onRun: (label: string, action: () => Promise<string>) => Promise<boolean>;
 }
 
 /**
@@ -41,7 +41,26 @@ export function GitOperations({
     if (!ok) return;
     const branch = target;
     setTarget("");
-    await onRun("branch", () => backend.gitDeleteBranch(branch, false));
+    const deleted = await onRun("branch", () => backend.gitDeleteBranch(branch, false));
+    if (deleted) return;
+    // git -d refuses unmerged work; force only after a second, explicit yes.
+    const force = await confirmDialog({
+      title: `Force delete ${branch}?`,
+      message: `${branch} has commits that are not merged anywhere else. Forcing the delete discards them.`,
+      confirmLabel: "Force delete",
+      danger: true,
+    });
+    if (force) await onRun("branch", () => backend.gitDeleteBranch(branch, true));
+  };
+
+  const dropStash = async (entry: string, index: number): Promise<void> => {
+    const ok = await confirmDialog({
+      title: "Drop this stash?",
+      message: `${entry}\n\nThe stashed changes are discarded for good.`,
+      confirmLabel: "Drop stash",
+      danger: true,
+    });
+    if (ok) await onRun("stash", () => backend.gitStashAction("drop", index));
   };
 
   return (
@@ -167,6 +186,13 @@ export function GitOperations({
                 onClick={() => void onRun("stash", () => backend.gitStashAction("pop", index))}
               >
                 Pop
+              </button>
+              <button
+                className="btn btn--sm btn--ghost"
+                disabled={disabled}
+                onClick={() => void dropStash(entry, index)}
+              >
+                Drop
               </button>
             </li>
           ))}

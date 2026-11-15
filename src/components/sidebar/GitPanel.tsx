@@ -133,7 +133,9 @@ export function GitPanel() {
     void load();
   }, [load]);
 
-  const perform = async (label: string, action: () => Promise<string>): Promise<void> => {
+  /** Runs one git action and reports whether it succeeded, so callers can
+   * offer a follow-up step (for example force-deleting a branch). */
+  const perform = async (label: string, action: () => Promise<string>): Promise<boolean> => {
     setBusy(label);
     setError(null);
     try {
@@ -143,8 +145,10 @@ export function GitPanel() {
       await load();
       await refreshGit();
       await refreshTree();
+      return true;
     } catch (err) {
       setError(backend.errorMessage(err));
+      return false;
     } finally {
       setBusy(null);
     }

@@ -117,9 +117,27 @@ pub fn classify(program: &str, args: &[String]) -> Permission {
         return Permission::Confirm;
     }
     if READ_ONLY.contains(&program) || TESTERS.contains(&program) {
+        // find can act on the tree with flags like -delete or -exec even
+        // though its listing form only reads.
+        if program == "find"
+            && args.iter().any(|arg| {
+                arg.starts_with("-delete")
+                    || arg.starts_with("-exec")
+                    || arg.starts_with("-fprint")
+            })
+        {
+            return Permission::Confirm;
+        }
         return Permission::Safe;
     }
     if program == "git" {
+        // git remote -v only reads; set-url and friends rewrite config.
+        if first == "remote" {
+            return match args.get(1).map(String::as_str).unwrap_or("") {
+                "-v" | "show" | "get-url" | "--verbose" => Permission::Safe,
+                _ => Permission::Confirm,
+            };
+        }
         if SAFE_GIT.contains(&first) {
             return Permission::Safe;
         }
@@ -248,7 +266,8 @@ pub fn run(
     };
 
     let started = Instant::now();
-    let mut child = Command::new(&parsed.program)
+    let mut builder = Command::new(&parsed.program);
+    builder
         .args(&parsed.args)
         .current_dir(&working_dir)
         .env("GIT_PAGER", "cat")
@@ -257,8 +276,21 @@ pub fn run(
         .env("CI", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
+        .stderr(Stdio::piped());
+    // Own process group so a timeout can stop the whole tree (e.g. npm's
+    // node child), not just the direct child.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: setpgid with the child's own pid is async-signal-safe.
+        unsafe {
+            builder.pre_exec(|| {
+                libc::setpgid(0, 0);
+                Ok(())
+            });
+        }
+    }
+    let mut child = builder.spawn()
         .map_err(|e| format!("Could not run '{}': {e}", parsed.program))?;
 
     let stdout_pipe = child.stdout.take();
@@ -291,6 +323,15 @@ pub fn run(
         match child.try_wait() {
             Ok(Some(status)) => break status.code().unwrap_or(-1),
             Ok(None) if started.elapsed() > limit => {
+                #[cfg(unix)]
+                {
+                    // SAFETY: child is still running, so its pid is valid and
+                    // the group contains the timed-out tree.
+                    unsafe {
+                        libc::killpg(child.id() as i32, libc::SIGKILL);
+                    }
+                }
+                #[cfg(not(unix))]
                 let _ = child.kill();
                 let _ = child.wait();
                 timed_out = true;
@@ -379,6 +420,15 @@ mod tests {
         assert_eq!(classify("npm", &args(&["install"])), Permission::Confirm);
         assert_eq!(classify("npm", &args(&["run", "migrate"])), Permission::Confirm);
         assert_eq!(classify("node", &args(&["script.js"])), Permission::Confirm);
+        // Read-only programs with mutating flags must still ask first.
+        assert_eq!(classify("find", &args(&[".", "-delete"])), Permission::Confirm);
+        assert_eq!(classify("find", &args(&[".", "-exec"])), Permission::Confirm);
+        assert_eq!(classify("find", &args(&[".", "-name", "x.ts"])), Permission::Safe);
+        assert_eq!(
+            classify("git", &args(&["remote", "set-url", "origin", "https://x"])),
+            Permission::Confirm
+        );
+        assert_eq!(classify("git", &args(&["remote", "-v"])), Permission::Safe);
     }
 
     #[test]

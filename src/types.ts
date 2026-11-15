@@ -209,7 +209,16 @@ export interface EditorTab {
   cursorColumn: number;
 }
 
-export type PanelView = "terminal" | "problems" | "output" | "search" | "git" | "github" | "tools" | "integrations";
+export type PanelView =
+  | "terminal"
+  | "problems"
+  | "output"
+  | "search"
+  | "git"
+  | "github"
+  | "tools"
+  | "integrations"
+  | "dashboard";
 
 /* ------------------------------ integrations ------------------------------ */
 

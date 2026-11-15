@@ -3,6 +3,7 @@ import { getActiveEditorView } from "@/editor/bridge";
 import * as backend from "@/services/backend";
 import { isDesktop } from "@/services/backend";
 import type { AppCommand } from "@/commands/registry";
+import { useAppStore } from "@/state/store";
 import type { PluginInfo, PluginList } from "@/types";
 
 interface PluginState {
@@ -64,5 +65,13 @@ export const usePluginStore = create<PluginState>((set, get) => ({
       plugin.id === id ? { ...plugin, enabled } : plugin,
     );
     set({ plugins, commands: buildCommands(plugins) });
+    // Keep the app-store copy in step: a later debounced settings save would
+    // otherwise write the stale list back and silently re-enable the plugin.
+    useAppStore.setState((state) => ({
+      settings: {
+        ...state.settings,
+        disabledPlugins: plugins.filter((plugin) => !plugin.enabled).map((plugin) => plugin.id),
+      },
+    }));
   },
 }));

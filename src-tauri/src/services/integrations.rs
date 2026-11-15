@@ -10,7 +10,6 @@ use crate::paths::CmdResult;
 use reqwest::header;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::HashSet;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Serialize)]
@@ -157,11 +156,15 @@ pub async fn status(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> 
     let client = client()?;
     match kind {
         "figma" => {
+            // /v1/me returns the user object itself: { id, handle, email, img_url }.
             let me = get_json(&client, "https://api.figma.com/v1/me", &[("X-Figma-Token", &secret)]).await?;
-            Ok(IntegrationStatus {
-                connected: true,
-                account: text(&me, &["user", "email"]),
-            })
+            let email = text(&me, &["email"]);
+            let handle = text(&me, &["handle"]);
+            let account = if email.is_empty() { handle.clone() } else { email };
+            if account.is_empty() && handle.is_empty() {
+                return Err("Figma did not return an account. Check the saved token.".into());
+            }
+            Ok(IntegrationStatus { connected: true, account })
         }
         "linear" => {
             let body = post_json(
@@ -186,10 +189,14 @@ pub async fn status(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> 
             let base = jira_base(jira_base_url)?;
             let auth = basic_auth(&secret);
             let me = get_json(&client, &format!("{base}/rest/api/3/myself"), &[("Authorization", &auth)]).await?;
-            Ok(IntegrationStatus {
-                connected: true,
-                account: text(&me, &["emailAddress"]),
-            })
+            // emailAddress can be hidden by the site's privacy settings.
+            let email = text(&me, &["emailAddress"]);
+            let account = if email.is_empty() {
+                text(&me, &["displayName"])
+            } else {
+                email
+            };
+            Ok(IntegrationStatus { connected: true, account })
         }
         "notion" => {
             let me = get_json(
@@ -228,34 +235,21 @@ pub async fn items(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> C
     let client = client()?;
     match kind {
         "figma" => {
+            // Figma has no endpoint for "everything I can see": projects are
+            // listed per team, and team ids cannot be discovered via the API.
+            // Confirm the token works, then hand the user their file browser.
             let me = get_json(&client, "https://api.figma.com/v1/me", &[("X-Figma-Token", &secret)]).await?;
-            let user_id = text(&me, &["user", "id"]);
-            if user_id.is_empty() {
+            let handle = text(&me, &["handle"]);
+            if handle.is_empty() && text(&me, &["email"]).is_empty() {
                 return Err("Figma did not return an account. Check the saved token.".into());
             }
-            let projects = get_json(
-                &client,
-                &format!("https://api.figma.com/v1/users/{user_id}/projects"),
-                &[("X-Figma-Token", &secret)],
-            )
-            .await?;
-            let mut out = Vec::new();
-            if let Some(list) = projects.get("projects").and_then(Value::as_array) {
-                for project in list.iter().take(50) {
-                    let id = text(project, &["id"]);
-                    if id.is_empty() {
-                        continue;
-                    }
-                    out.push(IntegrationItem {
-                        title: text(project, &["name"]),
-                        subtitle: "Figma project".into(),
-                        url: format!("https://www.figma.com/files/{id}"),
-                        state: String::new(),
-                        id,
-                    });
-                }
-            }
-            Ok(out)
+            Ok(vec![IntegrationItem {
+                id: "file-browser".into(),
+                title: "Open the Figma file browser".into(),
+                subtitle: if handle.is_empty() { String::new() } else { format!("Signed in as {handle}") },
+                url: "https://www.figma.com/files".into(),
+                state: String::new(),
+            }])
         }
         "linear" => {
             let body = post_json(
@@ -287,14 +281,16 @@ pub async fn items(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> C
         "jira" => {
             let base = jira_base(jira_base_url)?;
             let auth = basic_auth(&secret);
-            let url = format!(
-                "{base}/rest/api/3/search/jql?maxResults=25&fields=summary,status,issuetype"
-            );
+            let url = format!("{base}/rest/api/3/search/jql");
             let body = post_json(
                 &client,
                 &url,
                 &[("Authorization", &auth)],
-                &json!({"jql": "assignee = currentUser() ORDER BY updated DESC"}),
+                &json!({
+                    "jql": "assignee = currentUser() ORDER BY updated DESC",
+                    "maxResults": 25,
+                    "fields": ["summary", "status", "issuetype"]
+                }),
             )
             .await?;
             let mut out = Vec::new();
@@ -444,18 +440,12 @@ fn notion_title(page: &Value) -> String {
     String::new()
 }
 
-pub fn allowed_kinds() -> HashSet<&'static str> {
-    ["figma", "linear", "jira", "notion", "slack"].into_iter().collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn only_the_five_services_are_allowed() {
-        let kinds = allowed_kinds();
-        assert_eq!(kinds.len(), 5);
         assert_eq!(kind_of("Figma").unwrap(), "figma");
         assert!(kind_of("github").is_err());
         assert!(kind_of("").is_err());

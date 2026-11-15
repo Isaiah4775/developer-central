@@ -415,9 +415,33 @@ pub fn delete_branch(root: &Path, branch: &str, force: bool) -> Result<String, S
 }
 
 pub fn fetch(root: &Path) -> Result<String, String> {
-    let output = git(root, &["fetch", "--prune"])?;
-    let output = output.trim().to_string();
-    Ok(if output.is_empty() { "Already up to date.".into() } else { output })
+    // git fetch reports on stderr, which the shared wrapper drops on success,
+    // so run it directly to surface what actually arrived.
+    let output = Command::new("git")
+        .args(["fetch", "--prune"])
+        .current_dir(root)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_OPTIONAL_LOCKS", "1")
+        .env("LC_ALL", "C")
+        .output()
+        .map_err(|error| format!("Could not run git: {error}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail: String = stderr.trim().chars().take(600).collect();
+        return Err(if detail.is_empty() {
+            "git fetch failed".to_string()
+        } else {
+            detail
+        });
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let combined = format!("{stdout}{stderr}").trim().to_string();
+    Ok(if combined.is_empty() {
+        "Already up to date.".into()
+    } else {
+        combined
+    })
 }
 
 pub fn merge(root: &Path, branch: &str) -> Result<String, String> {
@@ -438,7 +462,9 @@ pub fn abort_operation(root: &Path) -> Result<String, String> {
         git(root, &["merge", "--abort"])?;
         return Ok("Aborted the merge.".into());
     }
-    if git(root, &["rev-parse", "--git-path", "rebase-merge"]).is_ok() {
+    // --git-path always succeeds, so it cannot detect a rebase; REBASE_HEAD
+    // only exists while a rebase is underway.
+    if git(root, &["rev-parse", "-q", "--verify", "REBASE_HEAD"]).is_ok() {
         git(root, &["rebase", "--abort"])?;
         return Ok("Aborted the rebase.".into());
     }

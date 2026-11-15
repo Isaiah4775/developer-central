@@ -379,7 +379,7 @@ function PluginsSection() {
             <Row
               key={plugin.id}
               label={`${plugin.name}${plugin.version ? ` ${plugin.version}` : ""}`}
-              hint={`${plugin.description || `${plugin.commands.length} command(s) — `}${plugin.commands.map((c) => c.title).join(", ")}`}
+              hint={`${plugin.description ? `${plugin.description} — ` : ""}${plugin.commands.length} command(s): ${plugin.commands.map((c) => c.title).join(", ")}`}
             >
               <Switch
                 checked={plugin.enabled}
@@ -1094,7 +1094,7 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Version</div>
                 <div className="settings__row-control">
-                  <span className="chip mono">{info?.version ?? "0.9.0"}</span>
+                  <span className="chip mono">{info?.version ?? "0.10.0"}</span>
                 </div>
               </div>
               <div className="settings__row">
