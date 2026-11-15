@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AgentActivity } from "@/components/ai/AgentActivity";
+import { AgentActivity, AgentUndoBar } from "@/components/ai/AgentActivity";
 import { MarkdownView } from "@/components/ai/MarkdownView";
 import { Icon } from "@/components/ui/Icon";
 import { assembleContext, describeContext } from "@/lib/ai/context";
@@ -145,6 +145,12 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
     }
   }, [projectAttached, project, fileCount, projectLoading, loadProjectFiles]);
 
+  // A finished run belongs to its chat; switching chats should not carry its
+  // task and steps into the next conversation.
+  useEffect(() => {
+    if (!isAgentBusy(useAgentStore.getState().status)) useAgentStore.getState().reset();
+  }, [ai.activeId]);
+
   useEffect(() => {
     const node = transcript.current;
     if (node) node.scrollTop = node.scrollHeight;
@@ -264,6 +270,7 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
       </div>
 
       <AgentActivity />
+      <AgentUndoBar />
 
       {historyOpen && variant === "docked" ? (
         <div className="ai__history" role="group" aria-label="Saved conversations">

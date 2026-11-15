@@ -20,7 +20,7 @@ import * as ai from "@/services/ai";
 import { describeCommand, detectCommand, runAgentCommand } from "@/services/agent";
 import { applyEdit } from "@/services/edits";
 import { confirmDialog } from "@/state/dialogs";
-import { resolveAgentProvider } from "@/state/aiStore";
+import { resolveAgentProvider, useAiStore } from "@/state/aiStore";
 import { useAppStore } from "@/state/store";
 import type { AiProviderConfig, ChatMessage, CommandOutput } from "@/types";
 
@@ -62,6 +62,8 @@ export interface AgentApproval {
 interface AgentState {
   enabled: boolean;
   status: AgentStatus;
+  /** The chat the current run belongs to. */
+  chatId: string | null;
   task: string;
   steps: AgentStep[];
   changes: FileChange[];
@@ -376,6 +378,7 @@ async function execTool(call: ToolCall): Promise<string> {
 export const useAgentStore = create<AgentState>((set, get) => ({
   enabled: false,
   status: "idle",
+  chatId: null,
   task: "",
   steps: [],
   changes: [],
@@ -388,7 +391,10 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     set({ enabled });
   },
 
-  /** Clear the finished run so its task, steps and files leave the chat. */
+  /**
+   * Clear the run's card. The undo journal survives so its files stay one click
+   * from restored after the summary is gone.
+   */
   reset() {
     cancelled = true;
     void stream?.stop();
@@ -397,9 +403,9 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     lastCommand = null;
     set({
       status: "idle",
+      chatId: null,
       task: "",
       steps: [],
-      changes: [],
       narrative: "",
       error: null,
       provider: null,
@@ -430,6 +436,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     lastCommand = null;
     set({
       status: "routing",
+      chatId: useAiStore.getState().activeId,
       task: trimmed,
       steps: [],
       changes: [],
@@ -585,13 +592,17 @@ export const useAgentStore = create<AgentState>((set, get) => ({
           : change,
       ),
     });
-    pushStep({
-      id: nextId("step"),
-      kind: failed.length > 0 ? "error" : "summary",
-      title: failed.length > 0 ? "Undo incomplete" : "Changes undone",
-      status: failed.length > 0 ? "failed" : "done",
-      output: failed.length > 0 ? failed.join("\n") : `${changes.length} file(s) restored.`,
-    });
+    // Only a visible card has a step list to append to; a dismissed run just
+    // reports through the toast below.
+    if (get().task) {
+      pushStep({
+        id: nextId("step"),
+        kind: failed.length > 0 ? "error" : "summary",
+        title: failed.length > 0 ? "Undo incomplete" : "Changes undone",
+        status: failed.length > 0 ? "failed" : "done",
+        output: failed.length > 0 ? failed.join("\n") : `${changes.length} file(s) restored.`,
+      });
+    }
     useAppStore
       .getState()
       .toast(

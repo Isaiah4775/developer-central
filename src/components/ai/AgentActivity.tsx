@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { diffHunks, diffLines, diffStats } from "@/lib/diff";
 import { isAgentBusy, useAgentStore, type AgentStatus, type AgentStep } from "@/state/agentStore";
+import { useAiStore } from "@/state/aiStore";
 
 const STATUS_LABEL: Record<AgentStatus, string> = {
   idle: "Idle",
@@ -63,10 +64,13 @@ function DiffPreview({ before, after }: { before: string | null; after: string }
  */
 export function AgentActivity() {
   const agent = useAgentStore();
+  const activeId = useAiStore((state) => state.activeId);
   const [openId, setOpenId] = useState<string | null>(null);
   const busy = isAgentBusy(agent.status);
 
   if (!agent.task && agent.status === "idle") return null;
+  // A run belongs to the chat it was started in.
+  if (agent.chatId && agent.chatId !== activeId) return null;
 
   const applied = agent.changes.filter((change) => change.applied);
 
@@ -181,5 +185,35 @@ export function AgentActivity() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * The undo journal outlives the card: once a run is dismissed, or you move to
+ * another chat, this keeps the files it touched one click from restored.
+ */
+export function AgentUndoBar() {
+  const changes = useAgentStore((state) => state.changes);
+  const task = useAgentStore((state) => state.task);
+  const undoAll = useAgentStore((state) => state.undoAll);
+  const applied = changes.filter((change) => change.applied);
+
+  if (task || applied.length === 0) return null;
+
+  return (
+    <div className="agent-undo" role="status">
+      <Icon name="sparkles" size={12} />
+      <span className="agent-undo__text">
+        Last run changed {applied.length} file{applied.length === 1 ? "" : "s"}
+      </span>
+      <span className="spacer" />
+      <button
+        className="btn btn--sm btn--ghost"
+        onClick={() => void undoAll()}
+        title="Restore every file the last run changed"
+      >
+        Undo
+      </button>
+    </div>
   );
 }

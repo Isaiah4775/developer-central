@@ -3242,3 +3242,22 @@ textarea.input {
   border-radius: 6px;
   flex-shrink: 0;
 }
+
+/* The run's summary is gone but its files are still undoable. */
+.agent-undo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.agent-undo__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
