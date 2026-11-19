@@ -628,7 +628,7 @@ export function SettingsDialog() {
                   }
                 />
               </Row>
-              <Row label="Shell" hint="Recorded for the PTY stage; no shell is spawned yet.">
+              <Row label="Shell" hint="Used to execute terminal commands.">
                 <select
                   className="select"
                   style={{ width: 120 }}
@@ -643,9 +643,8 @@ export function SettingsDialog() {
               </Row>
             </div>
             <p className="settings__note">
-              Commands never touch a shell: pipes, redirection, globs and absolute
-              paths are rejected before execution, and the working directory is
-              always inside the open project.
+              Commands run through the selected shell with your normal environment.
+              Shell commands can modify the system, project, or files outside the project.
             </p>
           </>
         );

@@ -70,7 +70,7 @@ export const TOOL_PROTOCOL = [
   '- list_dir {"path"} — a directory listing; use "." for the project root.',
   '- write_file {"path","content"} — replace or create a file with the COMPLETE new contents. The user reviews the diff and approves it.',
   '- delete_file {"path"} — delete one file. The user must approve it.',
-  '- run {"command"} — one command without a shell: no pipes, redirects, globs or absolute paths. Commands that can delete or overwrite ask the user first.',
+  '- run {"command"} — run one command through the terminal shell, including pipes, redirects, globs and scripts. Risky commands still require user approval.',
   '- run_tests {"command"?} — run the project tests; omit the command to use the detected runner.',
   '- run_build {"command"?} — run the build or typecheck; omit the command to use the detected one.',
   '- inspect_errors {} — the output of the last command that failed.',

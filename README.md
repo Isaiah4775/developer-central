@@ -4,7 +4,7 @@ A local-first desktop workspace for developers. **Tauri 2 + Rust** on the backen
 **React 19 + TypeScript + CodeMirror 6** on the frontend, bundled as a native macOS
 app (5.6 MB, no runtime to install).
 
-You open a folder and get a real code editor, a sandboxed terminal, a coding agent
+You open a folder and get a real code editor, a native shell terminal, a coding agent
 that edits files with your approval, full Git and GitHub workflows, editor/Docker
 tooling, five third-party integrations, local plugins, and one dashboard that shows
 the project at a glance.
@@ -17,10 +17,11 @@ the project at a glance.
 | --- | --- |
 | **Window shell** | Native window with overlay title bar, activity rail navigation, status bar, native app menu, and a quit guard that refuses to discard unsaved edits |
 | **Projects** | Open any local folder, lazy file tree, create/rename/delete, real recent-projects list, full keyboard navigation |
-| **Editor** | CodeMirror 6 with syntax highlighting (JS/TS, JSON, HTML, CSS, Markdown, Python, Rust, YAML), tabs with per-file undo history, unsaved indicators, save/save-all, reload from disk |
+| **Editor** | CodeMirror 6 with syntax highlighting (JS/TS, JSON, HTML, CSS, Markdown, Python, Rust, YAML), tabs with per-file undo history, unsaved indicators, save/save-all, reload from disk, and preview-tab replacement |
+| **Preview tabs** | Opening a file replaces the active clean tab; opening another file while the active tab has unsaved edits keeps both tabs open |
 | **File safety** | Saves compare modification time and report a conflict instead of overwriting changes made outside the app |
 | **Session** | Open tabs, active file, theme and panel sizes come back on relaunch; restored paths are re-validated through the Rust sandbox |
-| **Terminal** | Command history, `cd` within the project, real execution through a strict Rust allowlist with no shell |
+| **Terminal** | Real shell execution, command history, `cd`, pipes, redirects, globs and normal system commands |
 | **Bottom panel** | Terminal, Problems, Output, Search, Source control, GitHub, Tools, Integrations, Dashboard — resizable, keyboard driven |
 | **Command palette** | `⌘K` commands, `⌘P` quick-open file search |
 | **AI chat** | Streaming chat against OpenAI, Anthropic, Google, DeepSeek, OpenRouter or any OpenAI-compatible endpoint; per-provider model, temperature, token cap and pricing; attach files or a whole-project snapshot as context |
@@ -109,7 +110,7 @@ src-tauri/src/              Rust backend
   services/
     git.rs                  git workflows, argv only, no shell
     github.rs               `gh` CLI wrapper, JSON parsing
-    shell.rs                command parsing, allowlist and permission classification
+    shell.rs                native shell execution and process timeout handling
     secrets.rs              OS keychain storage with a 0600 fallback
     tools.rs                editors, Docker, environment detection
     integrations.rs         Figma, Linear, Jira, Notion, Slack API calls
@@ -127,15 +128,11 @@ lives only in Rust, so the UI cannot widen the sandbox it operates in.
 
 ## Security model
 
-- **Project sandbox.** Every read and write is canonicalised and checked against the
-  open project root, including symlink escapes. Paths outside it are refused.
-- **No shell, ever.** Commands are split into argv, so pipes, redirection,
-  substitution and globbing are rejected outright, and arguments may not leave the
-  project. Commands run with `GIT_TERMINAL_PROMPT=0` and no stdin.
-- **Permission classes.** Read-only and build/test commands run freely; anything that
-  can delete, overwrite, publish or execute project code is classified `Confirm` and
-  runs only after you approve the exact command. `find -delete`/`-exec` and
-  `git remote set-url` fall into that class.
+- **Project sandbox.** IDE file operations remain canonicalised and checked against the
+  open project root, including symlink escapes.
+- **Real shell.** Terminal commands use the configured shell and support pipes,
+  redirects, globs, environment variables and normal system executables. Terminal
+  commands run with the same permissions as the desktop app.
 - **Bounded output and time.** Commands stop after 15 seconds (whole process group,
   so child processes die too) and output is capped at 200 KB before it reaches the UI.
 - **Credentials.** API keys and integration tokens are written to the OS keychain by

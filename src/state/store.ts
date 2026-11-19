@@ -2,8 +2,8 @@ import { create } from "zustand";
 import * as backend from "@/services/backend";
 import { defaultProviders } from "@/lib/ai/providers";
 import { detectLanguage } from "@/lib/languages";
-import { normalizeProjectPath } from "@/lib/paths";
 import { loadSession } from "@/lib/session";
+import { applyOpenedTab } from "@/lib/editorTabs";
 import { clearEditorMemory, editorStateCache } from "@/editor/bridge";
 import { confirmDialog, promptDialog } from "@/state/dialogs";
 import type {
@@ -278,12 +278,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
     {
       id: nextId("line"),
       kind: "notice",
-      text: "Developer Central terminal — commands run without a shell.",
+      text: "Developer Central terminal — real shell ready.",
     },
     {
       id: nextId("line"),
       kind: "notice",
-      text: "Allowed: ls, pwd, echo, cat, head, tail, wc, file, git status|branch|log|diff|show, --version probes. Type `help` for details.",
+      text: "Supports pipes, redirects, globs, environment variables, scripts and normal system commands. Type `help` for details.",
     },
   ],
   terminalHistory: [],
@@ -515,11 +515,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       const file = await backend.readTextFile(path);
       const tab = tabFromFile(file);
-      set((state) => ({
-        tabs: [...state.tabs, tab],
-        activeTabId: tab.id,
-        chatFullscreen: false,
-      }));
+      set((state) => {
+        const result = applyOpenedTab(state.tabs, state.activeTabId, tab);
+        if (result.replacedId) editorStateCache.delete(result.replacedId);
+        return {
+          tabs: result.tabs,
+          activeTabId: result.activeTabId,
+          chatFullscreen: false,
+        };
+      });
       get().pushOutput("info", `Opened ${tab.path}`);
     } catch (error) {
       get().toast("error", backend.errorMessage(error));
@@ -917,30 +921,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }));
     };
 
-    // `cd` is a local built-in: it only changes the working directory used for
-    // subsequent commands, and the backend still validates it against the root.
-    const cdMatch = /^cd(?:\s+(.*))?$/.exec(trimmed);
-    if (cdMatch) {
-      const target = (cdMatch[1] ?? "").trim();
-      if (target.startsWith("/")) {
-        appendNotice("cd only accepts paths inside the open project.");
-        return null;
-      }
-      if (target === "~") {
-        appendNotice("cd ~ would leave the project sandbox.");
-        return null;
-      }
-      const next = normalizeProjectPath(get().terminalCwd, target);
-      try {
-        await backend.listDirectory(next || undefined);
-        get().setTerminalCwd(next);
-        appendNotice(`cwd → ${next || "./"}`);
-      } catch (error) {
-        appendNotice(backend.errorMessage(error));
-      }
-      return null;
-    }
-
     if (trimmed === "clear") {
       get().clearTerminal();
       return null;
@@ -952,7 +932,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           {
             id: nextId("line"),
             kind: "notice",
-            text: "Commands run without a shell: one at a time, no pipes, redirection, globs or absolute paths. Read-only tools, tests and builds run directly. Destructive commands (rm, git reset, npm install, interpreters) ask for approval first and are never hidden. Built-ins: help, clear, cd <dir>.",
+            text: "This terminal runs commands through your configured shell. Supports `cd`, pipes, redirection, globbing, environment variables, scripts and system executables. Built-ins: help, clear.",
           },
         ],
       }));
@@ -963,6 +943,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       backend.runCommand(trimmed, get().terminalCwd || undefined, {
         approved,
         timeoutSecs: options?.timeoutSecs,
+        shell: get().settings.terminal.shell,
       });
 
     try {
@@ -998,6 +979,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
           kind: "stderr",
           text: result.stderr.replace(/\s+$/, ""),
         });
+      }
+      if (result.cwd) {
+        get().setTerminalCwd(
+          result.cwd.startsWith(get().project?.path ?? "\u0000")
+            ? result.cwd.slice((get().project?.path ?? "").length).replace(/^[/\\]/, "")
+            : result.cwd,
+        );
       }
       lines.push({
         id: nextId("line"),

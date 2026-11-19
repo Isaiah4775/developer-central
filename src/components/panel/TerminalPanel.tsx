@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useAppStore } from "@/state/store";
 
-/** Terminal surface. Commands go through the Rust allowlist, never a shell. */
+/** Terminal surface. Commands execute through the configured native shell. */
 export function TerminalPanel() {
   const lines = useAppStore((state) => state.terminalLines);
   const history = useAppStore((state) => state.terminalHistory);

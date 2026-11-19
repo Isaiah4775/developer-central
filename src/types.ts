@@ -79,6 +79,7 @@ export interface CommandOutput {
   code: number;
   durationMs: number;
   timedOut: boolean;
+  cwd?: string | null;
 }
 
 export interface AppInfo {
