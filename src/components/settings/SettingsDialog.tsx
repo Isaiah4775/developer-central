@@ -14,7 +14,7 @@ import type {
   Settings,
   TerminalSettings,
 } from "@/types";
-import { isDesktop } from "@/services/backend";
+import { isDesktop, updateApp } from "@/services/backend";
 import { clearProviderKey, hasProviderKey, saveProviderKey } from "@/services/ai";
 import {
   MAX_PROVIDERS,
@@ -489,6 +489,23 @@ export function SettingsDialog() {
   const project = useAppStore((state) => state.project);
 
   const [section, setSection] = useState<SectionId>("appearance");
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateNote, setUpdateNote] = useState<string | null>(null);
+
+  const runUpdate = async () => {
+    setUpdateBusy(true);
+    setUpdateNote(null);
+    try {
+      const result = await updateApp(project?.path);
+      setUpdateNote(
+        result.output.trim() ? `${result.message}\n\n${result.output.trim()}` : result.message,
+      );
+    } catch (error) {
+      setUpdateNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -1082,11 +1099,28 @@ export function SettingsDialog() {
                   </span>
                 </div>
               </div>
+              <div className="settings__row">
+                <div>
+                  <div className="settings__row-label">Application updates</div>
+                  <div className="settings__row-hint">
+                    Pull changes from the Developer Central repository and rebuild the app.
+                  </div>
+                </div>
+                <div className="settings__row-control">
+                  <button
+                    className="btn btn--sm btn--primary"
+                    onClick={() => void runUpdate()}
+                    disabled={!isDesktop || updateBusy}
+                  >
+                    {updateBusy ? "Updating…" : "Check for updates"}
+                  </button>
+                </div>
+              </div>
             </div>
+            {updateNote ? <pre className="settings__note">{updateNote}</pre> : null}
             <p className="settings__note">
-              Next stages: AI provider layer, chat workspace, agent tools, git
-              workflow, extensions and automations. This build intentionally stops at
-              the foundation.
+              Updates require a local source checkout with Git, npm and the Tauri build
+              toolchain installed. The running app is not replaced automatically.
             </p>
           </>
         );

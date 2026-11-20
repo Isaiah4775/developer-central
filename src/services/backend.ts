@@ -353,6 +353,17 @@ export async function appInfo(): Promise<AppInfo> {
   return invoke<AppInfo>("app_info");
 }
 
+export interface UpdateResult {
+  updated: boolean;
+  message: string;
+  output: string;
+}
+
+export async function updateApp(path?: string): Promise<UpdateResult> {
+  assertDesktop();
+  return invoke<UpdateResult>("update_app", { path: path ?? null });
+}
+
 /** Shut the whole process down (the frontend guards this with a save check). */
 export async function exitApp(): Promise<void> {
   assertDesktop();

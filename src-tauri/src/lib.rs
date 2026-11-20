@@ -140,6 +140,7 @@ pub fn run() {
             commands::settings::settings_save,
             commands::settings::recent_projects,
             commands::system::app_info,
+            commands::system::update_app,
             commands::system::exit_app,
             commands::ai::ai_stream,
             commands::ai::ai_cancel,
