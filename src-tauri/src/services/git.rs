@@ -112,15 +112,12 @@ fn read_ref(git_dir: &Path, reference: &str) -> Option<String> {
 
 /* ------------------------------- plumbing -------------------------------- */
 
-const MAX_OUTPUT: usize = 200_000;
-
-/// One place that configures git: no prompts, stable locale, no pager.
+/// One place that configures git: stable locale and no pager.
 fn git_command(root: &Path, args: &[&str]) -> Command {
     let mut command = Command::new("git");
     command
         .args(args)
         .current_dir(root)
-        .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "1")
         .env("LC_ALL", "C");
     command
@@ -128,7 +125,7 @@ fn git_command(root: &Path, args: &[&str]) -> Command {
 
 fn git_failure(args: &[&str], stderr: &[u8]) -> String {
     let message = String::from_utf8_lossy(stderr);
-    let detail: String = message.trim().chars().take(600).collect();
+    let detail = message.trim();
     if detail.is_empty() {
         format!("git {} failed", args.join(" "))
     } else {
@@ -145,14 +142,7 @@ fn git(root: &Path, args: &[&str]) -> Result<String, String> {
         return Err(git_failure(args, &output.stderr));
     }
 
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    if stdout.chars().count() > MAX_OUTPUT {
-        return Ok(format!(
-            "{}\n… [truncated by the app]",
-            stdout.chars().take(MAX_OUTPUT).collect::<String>()
-        ));
-    }
-    Ok(stdout)
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
 /// Reject absolute paths, parent traversal and empty entries. Git paths are

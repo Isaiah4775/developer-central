@@ -14,6 +14,8 @@ export function TerminalPanel() {
   const history = useAppStore((state) => state.terminalHistory);
   const cwd = useAppStore((state) => state.terminalCwd);
   const runTerminal = useAppStore((state) => state.runTerminal);
+  const writeTerminalInput = useAppStore((state) => state.writeTerminalInput);
+  const terminalRunning = useAppStore((state) => state.terminalRunning);
   const project = useAppStore((state) => state.project);
   const fontSize = useAppStore((state) => state.settings.terminal.fontSize);
   const focusToken = useAppStore((state) => state.terminalFocusToken);
@@ -38,7 +40,11 @@ export function TerminalPanel() {
     const command = value;
     setValue("");
     setHistoryIndex(null);
-    void runTerminal(command);
+    if (terminalRunning) {
+      void writeTerminalInput(`${command}\n`);
+    } else {
+      void runTerminal(command);
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -83,7 +89,7 @@ export function TerminalPanel() {
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={project ? "ls, git status, cat README.md…" : "Open a project to run commands"}
+          placeholder={terminalRunning ? "Type input for the running command…" : "ls, git status, cat README.md…"}
           aria-label="Terminal command"
           spellCheck={false}
           autoComplete="off"

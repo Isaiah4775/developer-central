@@ -1,8 +1,8 @@
 use std::path::PathBuf;
+use std::process::{Child, ExitStatus};
 use std::sync::Mutex;
 
-/// Process-wide app state. The project root lives here so the frontend can never
-/// widen the sandbox it operates in.
+/// Process-wide app state for the open project and active terminal process.
 #[derive(Default)]
 pub struct AppState {
     inner: Mutex<StateInner>,
@@ -11,6 +11,7 @@ pub struct AppState {
 #[derive(Default)]
 struct StateInner {
     root: Option<PathBuf>,
+    terminal: Option<Child>,
 }
 
 impl AppState {
@@ -37,5 +38,79 @@ impl AppState {
     pub fn require_root(&self) -> Result<PathBuf, String> {
         self.root()
             .ok_or_else(|| "No project is open. Open a folder to get started.".to_string())
+    }
+
+    pub fn start_terminal(&self, mut child: Child) -> Result<(), String> {
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| "Terminal state is unavailable".to_string())?;
+        if guard.terminal.is_some() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("A terminal command is already running".into());
+        }
+        guard.terminal = Some(child);
+        Ok(())
+    }
+
+    pub fn terminal_try_wait(&self) -> Result<Option<ExitStatus>, String> {
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| "Terminal state is unavailable".to_string())?;
+        guard
+            .terminal
+            .as_mut()
+            .ok_or_else(|| "No terminal command is running".to_string())?
+            .try_wait()
+            .map_err(|error| format!("Could not inspect terminal process: {error}"))
+    }
+
+    pub fn finish_terminal(&self) {
+        if let Ok(mut guard) = self.inner.lock() {
+            guard.terminal = None;
+        }
+    }
+
+    pub fn write_terminal_input(&self, input: &[u8]) -> Result<(), String> {
+        use std::io::Write;
+
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| "Terminal state is unavailable".to_string())?;
+        let child = guard
+            .terminal
+            .as_mut()
+            .ok_or_else(|| "No terminal command is running".to_string())?;
+        child
+            .stdin
+            .as_mut()
+            .ok_or_else(|| "Terminal input is unavailable".to_string())?
+            .write_all(input)
+            .map_err(|error| format!("Could not write terminal input: {error}"))
+    }
+
+    pub fn terminate_terminal(&self) -> Result<(), String> {
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| "Terminal state is unavailable".to_string())?;
+        let child = guard
+            .terminal
+            .as_mut()
+            .ok_or_else(|| "No terminal command is running".to_string())?;
+
+        #[cfg(unix)]
+        unsafe {
+            libc::killpg(child.id() as i32, libc::SIGTERM);
+        }
+        #[cfg(not(unix))]
+        child
+            .kill()
+            .map_err(|error| format!("Could not terminate terminal process: {error}"))?;
+
+        Ok(())
     }
 }

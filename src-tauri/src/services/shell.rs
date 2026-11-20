@@ -1,5 +1,6 @@
 //! Native shell command execution for the integrated terminal.
 
+use crate::state::AppState;
 use serde::Serialize;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -79,12 +80,7 @@ fn shell_is_cd_command(raw: &str) -> bool {
 
 fn shell_name(shell: Option<&str>) -> String {
     if let Some(name) = shell.map(str::trim).filter(|name| !name.is_empty()) {
-        if matches!(
-            name,
-            "bash" | "zsh" | "fish" | "sh" | "pwsh" | "powershell" | "cmd"
-        ) {
-            return name.to_string();
-        }
+        return name.to_string();
     }
     std::env::var("SHELL")
         .ok()
@@ -125,7 +121,7 @@ fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Comman
         } else {
             raw.to_string()
         };
-        command.args(["-lc", &command_text]);
+        command.args(["-c", &command_text]);
         command
     };
 
@@ -133,15 +129,14 @@ fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Comman
         .current_dir(working_dir)
         .env("GIT_PAGER", "cat")
         .env("PAGER", "cat")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("CI", "1")
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     builder
 }
 
 pub fn run(
+    state: &AppState,
     root: &Path,
     cwd: Option<&str>,
     raw: &str,
@@ -170,6 +165,9 @@ pub fn run(
 
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
+    if let Err(error) = state.start_terminal(child) {
+        return Err(error);
+    }
     let (stdout_tx, stdout_rx) = mpsc::channel();
     let (stderr_tx, stderr_rx) = mpsc::channel();
 
@@ -189,12 +187,13 @@ pub fn run(
     }
 
     let code = loop {
-        match child.try_wait() {
+        match state.terminal_try_wait() {
             Ok(Some(status)) => break status.code().unwrap_or(-1),
             Ok(None) => thread::sleep(Duration::from_millis(20)),
             Err(e) => return Err(format!("Command failed: {e}")),
         }
     };
+    state.finish_terminal();
 
     let mut stdout = stdout_rx.recv().unwrap_or_default();
     let stderr = stderr_rx.recv().unwrap_or_default();

@@ -319,6 +319,16 @@ export async function runCommand(
   });
 }
 
+export async function writeTerminalInput(input: string): Promise<void> {
+  assertDesktop();
+  return invoke<void>("write_terminal_input", { input });
+}
+
+export async function terminateTerminal(): Promise<void> {
+  assertDesktop();
+  return invoke<void>("terminate_terminal");
+}
+
 /* -------------------------------- settings ------------------------------- */
 
 export async function loadSettings(): Promise<Settings> {

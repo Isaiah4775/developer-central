@@ -141,22 +141,14 @@ fn walk(
     dir: &Path,
     root: &Path,
     query: &str,
-    depth: usize,
-    visited: &mut usize,
     results: &mut Vec<SearchHit>,
 ) {
-    if depth > 12 || *visited > 20_000 || results.len() >= 120 {
-        return;
-    }
     let reader = match fs::read_dir(dir) {
         Ok(reader) => reader,
         Err(_) => return,
     };
 
     for item in reader.flatten() {
-        if results.len() >= 120 || *visited > 20_000 {
-            return;
-        }
         let path = item.path();
         let name = item.file_name().to_string_lossy().to_string();
         if is_ignored(&name) {
@@ -168,11 +160,10 @@ fn walk(
         };
 
         if metadata.is_dir() {
-            walk(&path, root, query, depth + 1, visited, results);
+            walk(&path, root, query, results);
             continue;
         }
 
-        *visited += 1;
         let relative = paths::relative(root, &path);
         if relative.to_lowercase().contains(query) {
             results.push(SearchHit {
@@ -191,30 +182,16 @@ pub struct SnapshotFile {
     pub content: String,
 }
 
-/// Bounds for whole-project context: enough to be useful, small enough that the
-/// prompt cannot explode on a large repository.
-const SNAPSHOT_MAX_FILE: u64 = 64 * 1024;
-const SNAPSHOT_MAX_FILES: usize = 200;
-const SNAPSHOT_MAX_CHARS: usize = 200_000;
-
 fn collect_snapshot(
     dir: &Path,
     root: &Path,
     files: &mut Vec<SnapshotFile>,
-    chars: &mut usize,
-    depth: usize,
 ) {
-    if depth > 12 || files.len() >= SNAPSHOT_MAX_FILES || *chars >= SNAPSHOT_MAX_CHARS {
-        return;
-    }
     let Ok(reader) = fs::read_dir(dir) else {
         return;
     };
 
     for item in reader.flatten() {
-        if files.len() >= SNAPSHOT_MAX_FILES || *chars >= SNAPSHOT_MAX_CHARS {
-            return;
-        }
         let path = item.path();
         let name = item.file_name().to_string_lossy().to_string();
         if is_ignored(&name) {
@@ -224,10 +201,7 @@ fn collect_snapshot(
             continue;
         };
         if metadata.is_dir() {
-            collect_snapshot(&path, root, files, chars, depth + 1);
-            continue;
-        }
-        if metadata.len() > SNAPSHOT_MAX_FILE {
+            collect_snapshot(&path, root, files);
             continue;
         }
         let Ok(content) = fs::read_to_string(&path) else {
@@ -236,7 +210,6 @@ fn collect_snapshot(
         if content.contains('\0') {
             continue;
         }
-        *chars += content.len();
         files.push(SnapshotFile {
             path: paths::relative(root, &path),
             content,
@@ -250,8 +223,7 @@ fn collect_snapshot(
 pub fn project_snapshot(state: State<'_, AppState>) -> CmdResult<Vec<SnapshotFile>> {
     let root = state.require_root()?;
     let mut files = Vec::new();
-    let mut chars = 0usize;
-    collect_snapshot(&root, &root, &mut files, &mut chars, 0);
+    collect_snapshot(&root, &root, &mut files);
     Ok(files)
 }
 
@@ -261,12 +233,7 @@ pub fn search_files(state: State<'_, AppState>, query: String) -> CmdResult<Vec<
     let needle = query.trim().to_lowercase();
     let mut results = Vec::new();
 
-    if needle.is_empty() {
-        return Ok(results);
-    }
-
-    let mut visited = 0usize;
-    walk(&root, &root, &needle, 0, &mut visited, &mut results);
+    walk(&root, &root, &needle, &mut results);
 
     // Shorter paths first, then name matches before path-only matches.
     results.sort_by(|a, b| {
@@ -277,7 +244,6 @@ pub fn search_files(state: State<'_, AppState>, query: String) -> CmdResult<Vec<
             .then_with(|| a.path.len().cmp(&b.path.len()))
             .then_with(|| a.path.cmp(&b.path))
     });
-    results.truncate(60);
     Ok(results)
 }
 
@@ -289,31 +255,17 @@ pub struct ContentHit {
     pub text: String,
 }
 
-/// Bounds for content search: the agent wants a line to look at, not the whole
-/// codebase, so a large repository cannot stall the UI or flood the model.
-const SEARCH_MAX_FILE: u64 = 512 * 1024;
-const SEARCH_MAX_FILES: usize = 4_000;
-const SEARCH_MAX_HITS: usize = 60;
-
 fn search_dir(
     dir: &Path,
     root: &Path,
     needle: &str,
     hits: &mut Vec<ContentHit>,
-    visited: &mut usize,
-    depth: usize,
 ) {
-    if depth > 12 || *visited >= SEARCH_MAX_FILES || hits.len() >= SEARCH_MAX_HITS {
-        return;
-    }
     let Ok(reader) = fs::read_dir(dir) else {
         return;
     };
 
     for item in reader.flatten() {
-        if *visited >= SEARCH_MAX_FILES || hits.len() >= SEARCH_MAX_HITS {
-            return;
-        }
         let path = item.path();
         let name = item.file_name().to_string_lossy().to_string();
         if is_ignored(&name) {
@@ -323,13 +275,9 @@ fn search_dir(
             continue;
         };
         if metadata.is_dir() {
-            search_dir(&path, root, needle, hits, visited, depth + 1);
+            search_dir(&path, root, needle, hits);
             continue;
         }
-        if metadata.len() > SEARCH_MAX_FILE {
-            continue;
-        }
-        *visited += 1;
         let Ok(content) = fs::read_to_string(&path) else {
             continue;
         };
@@ -337,14 +285,11 @@ fn search_dir(
             continue;
         }
         for (index, line) in content.lines().enumerate() {
-            if hits.len() >= SEARCH_MAX_HITS {
-                return;
-            }
             if line.to_lowercase().contains(needle) {
                 hits.push(ContentHit {
                     path: paths::relative(root, &path),
                     line: (index + 1) as u32,
-                    text: line.trim().chars().take(240).collect(),
+                    text: line.trim().to_string(),
                 });
             }
         }
@@ -357,12 +302,8 @@ fn search_dir(
 pub fn search_project(state: State<'_, AppState>, query: String) -> CmdResult<Vec<ContentHit>> {
     let root = state.require_root()?;
     let needle = query.trim().to_lowercase();
-    if needle.len() < 2 {
-        return Err("Search needs at least two characters".into());
-    }
     let mut hits = Vec::new();
-    let mut visited = 0usize;
-    search_dir(&root, &root, &needle, &mut hits, &mut visited, 0);
+    search_dir(&root, &root, &needle, &mut hits);
     Ok(hits)
 }
 

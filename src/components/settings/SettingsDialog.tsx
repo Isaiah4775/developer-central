@@ -629,17 +629,14 @@ export function SettingsDialog() {
                 />
               </Row>
               <Row label="Shell" hint="Used to execute terminal commands.">
-                <select
+                <input
+                  type="text"
                   className="select"
-                  style={{ width: 120 }}
+                  style={{ width: 180 }}
                   value={settings.terminal.shell}
                   onChange={(event) => setTerminal({ shell: event.target.value })}
-                >
-                  <option value="zsh">zsh</option>
-                  <option value="bash">bash</option>
-                  <option value="fish">fish</option>
-                  <option value="sh">sh</option>
-                </select>
+                  placeholder="Shell executable or path"
+                />
               </Row>
             </div>
             <p className="settings__note">
@@ -1010,7 +1007,7 @@ export function SettingsDialog() {
               </Row>
               <div className="settings__row">
                 <div>
-                  <div className="settings__row-label">Project sandbox</div>
+                  <div className="settings__row-label">IDE file sandbox</div>
                   <div className="settings__row-hint">
                     Every read and write is canonicalised and checked against this root.
                   </div>
@@ -1024,13 +1021,13 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Command execution</div>
                 <div className="settings__row-control">
-                  <span className="chip chip--success">Allowlist only</span>
+                  <span className="chip chip--success">Native shell</span>
                 </div>
               </div>
               <div className="settings__row">
-                <div className="settings__row-label">Shell metacharacters</div>
+                <div className="settings__row-label">Shell syntax</div>
                 <div className="settings__row-control">
-                  <span className="chip chip--success">Rejected</span>
+                  <span className="chip chip--success">Supported</span>
                 </div>
               </div>
               <div className="settings__row">
@@ -1041,8 +1038,8 @@ export function SettingsDialog() {
               </div>
             </div>
             <p className="settings__note">
-              The terminal runs commands through your configured shell with the
-              project root as the working directory. Commands have no time or output cap.
+              The terminal runs commands through any configured shell, with standard input,
+              Git prompts, unlimited runtime, and unlimited output. A project is optional.
             </p>
           </>
         );

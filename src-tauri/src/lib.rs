@@ -134,6 +134,8 @@ pub fn run() {
             commands::filesystem::rename_entry,
             commands::filesystem::delete_entry,
             commands::terminal::run_command,
+            commands::terminal::write_terminal_input,
+            commands::terminal::terminate_terminal,
             commands::settings::settings_load,
             commands::settings::settings_save,
             commands::settings::recent_projects,

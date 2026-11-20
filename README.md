@@ -21,7 +21,7 @@ the project at a glance.
 | **Preview tabs** | Opening a file replaces the active clean tab; opening another file while the active tab has unsaved edits keeps both tabs open |
 | **File safety** | Saves compare modification time and report a conflict instead of overwriting changes made outside the app |
 | **Session** | Open tabs, active file, theme and panel sizes come back on relaunch; restored paths are re-validated through the Rust sandbox |
-| **Terminal** | Real shell execution, command history, `cd`, pipes, redirects, globs and normal system commands |
+| **Terminal** | Native shell execution with optional project context, command history, `cd`, pipes, redirects, globs, stdin, Git prompts, and a terminate button |
 | **Bottom panel** | Terminal, Problems, Output, Search, Source control, GitHub, Tools, Integrations, Dashboard — resizable, keyboard driven |
 | **Command palette** | `⌘K` commands, `⌘P` quick-open file search |
 | **AI chat** | Streaming chat against OpenAI, Anthropic, Google, DeepSeek, OpenRouter or any OpenAI-compatible endpoint; per-provider model, temperature, token cap and pricing; attach files or a whole-project snapshot as context |
@@ -110,7 +110,7 @@ src-tauri/src/              Rust backend
   services/
     git.rs                  git workflows, argv only, no shell
     github.rs               `gh` CLI wrapper, JSON parsing
-    shell.rs                native shell execution and process timeout handling
+    shell.rs                native shell execution, stdin and process control
     secrets.rs              OS keychain storage with a 0600 fallback
     tools.rs                editors, Docker, environment detection
     integrations.rs         Figma, Linear, Jira, Notion, Slack API calls
@@ -130,9 +130,10 @@ lives only in Rust, so the UI cannot widen the sandbox it operates in.
 
 - **Project sandbox.** IDE file operations remain canonicalised and checked against the
   open project root, including symlink escapes.
-- **Real shell.** Terminal commands use the configured shell and support pipes,
-  redirects, globs, environment variables and normal system executables. Terminal
-  commands run with the same permissions as the desktop app.
+- **Real shell.** Terminal commands use any configured shell and support pipes,
+  redirects, globs, environment variables, standard input and normal system
+  executables. Terminal commands run with the same permissions as the desktop app,
+  and can run without an open project.
 - **Native execution.** Commands run until they exit and their complete stdout and stderr
   are returned to the UI.
 - **Credentials.** API keys and integration tokens are written to the OS keychain by
