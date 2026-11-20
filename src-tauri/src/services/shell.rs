@@ -101,11 +101,24 @@ fn shell_name(shell: Option<&str>) -> String {
         })
 }
 
+fn shell_basename(name: &str) -> String {
+    Path::new(name)
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_else(|| name.to_string())
+        .trim()
+        .trim_end_matches(".exe")
+        .to_lowercase()
+}
+
 fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Command {
     let name = shell_name(shell);
-    let is_windows_shell = cfg!(windows) && matches!(name.as_str(), "cmd" | "pwsh" | "powershell");
+    let basename = shell_basename(&name);
+    let is_windows_shell =
+        cfg!(windows) && matches!(basename.as_str(), "cmd" | "pwsh" | "powershell");
+    let is_powershell = matches!(basename.as_str(), "pwsh" | "powershell");
     let mut builder = if is_windows_shell {
-        if name == "cmd" {
+        if basename == "cmd" {
             let mut command = Command::new("cmd");
             command.args(["/D", "/S", "/C", raw]);
             command
@@ -114,6 +127,10 @@ fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Comman
             command.args(["-NoProfile", "-NonInteractive", "-Command", raw]);
             command
         }
+    } else if is_powershell {
+        let mut command = Command::new(&name);
+        command.args(["-NoProfile", "-NonInteractive", "-Command", raw]);
+        command
     } else {
         let mut command = Command::new(&name);
         let command_text = if shell_is_cd_command(raw) {
@@ -161,6 +178,24 @@ pub fn run(
 
     let mut child = builder
         .spawn()
+        .or_else(|first_error| {
+            let fallback = std::env::var("SHELL")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| {
+                    if cfg!(windows) {
+                        "cmd".into()
+                    } else {
+                        "sh".into()
+                    }
+                });
+            if fallback == shell_name(shell) {
+                return Err(first_error);
+            }
+            let mut fallback_builder =
+                prepare_builder(&parsed, &working_dir, Some(fallback.as_str()));
+            fallback_builder.spawn()
+        })
         .map_err(|e| format!("Could not start shell '{}': {e}", shell_name(shell)))?;
 
     let stdout_pipe = child.stdout.take();
@@ -228,5 +263,16 @@ mod tests {
         assert!(parse("echo $HOME").is_ok());
         assert!(parse("cat a && cat b").is_ok());
         assert!(parse("").is_err());
+    }
+
+    #[test]
+    fn preserves_double_dash_git_arguments() {
+        let command = "git reset --hard origin/main";
+        let builder = prepare_builder(command, Path::new("/tmp"), Some("bash"));
+        let args: Vec<String> = builder
+            .get_args()
+            .map(|arg| arg.to_string_lossy().to_string())
+            .collect();
+        assert_eq!(args, vec!["-c", command]);
     }
 }

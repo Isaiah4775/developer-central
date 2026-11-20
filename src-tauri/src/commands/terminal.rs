@@ -13,9 +13,13 @@ pub fn run_command(
     approved: Option<bool>,
     shell: Option<String>,
 ) -> CmdResult<CommandOutput> {
-    let root = state
-        .root()
-        .unwrap_or_else(|| env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")));
+    let root = state.root().unwrap_or_else(|| {
+        env::var("HOME")
+            .ok()
+            .map(std::path::PathBuf::from)
+            .or_else(|| env::current_dir().ok())
+            .unwrap_or_else(|| std::path::PathBuf::from("."))
+    });
     shell::run(
         &state,
         &root,
