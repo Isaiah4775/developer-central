@@ -1,5 +1,6 @@
 //! Native shell command execution for the integrated terminal.
 
+use crate::state::AppState;
 use serde::Serialize;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -8,9 +9,6 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-const OUTPUT_LIMIT: usize = 200_000;
-pub const DEFAULT_TIMEOUT_SECS: u64 = 15;
-const MAX_TIMEOUT_SECS: u64 = 900;
 const CWD_MARKER: &str = "__DCC_CWD__=";
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,19 +45,9 @@ pub fn parse(raw: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-fn read_limited<R: Read>(mut reader: R) -> String {
+fn read_all<R: Read>(mut reader: R) -> String {
     let mut buffer = Vec::new();
-    let mut chunk = [0u8; 8192];
-    while buffer.len() < OUTPUT_LIMIT {
-        match reader.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => {
-                let take = n.min(OUTPUT_LIMIT - buffer.len());
-                buffer.extend_from_slice(&chunk[..take]);
-            }
-            Err(_) => break,
-        }
-    }
+    let _ = reader.read_to_end(&mut buffer);
     String::from_utf8_lossy(&buffer).to_string()
 }
 
@@ -92,12 +80,7 @@ fn shell_is_cd_command(raw: &str) -> bool {
 
 fn shell_name(shell: Option<&str>) -> String {
     if let Some(name) = shell.map(str::trim).filter(|name| !name.is_empty()) {
-        if matches!(
-            name,
-            "bash" | "zsh" | "fish" | "sh" | "pwsh" | "powershell" | "cmd"
-        ) {
-            return name.to_string();
-        }
+        return name.to_string();
     }
     std::env::var("SHELL")
         .ok()
@@ -118,11 +101,24 @@ fn shell_name(shell: Option<&str>) -> String {
         })
 }
 
+fn shell_basename(name: &str) -> String {
+    Path::new(name)
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_else(|| name.to_string())
+        .trim()
+        .trim_end_matches(".exe")
+        .to_lowercase()
+}
+
 fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Command {
     let name = shell_name(shell);
-    let is_windows_shell = cfg!(windows) && matches!(name.as_str(), "cmd" | "pwsh" | "powershell");
+    let basename = shell_basename(&name);
+    let is_windows_shell =
+        cfg!(windows) && matches!(basename.as_str(), "cmd" | "pwsh" | "powershell");
+    let is_powershell = matches!(basename.as_str(), "pwsh" | "powershell");
     let mut builder = if is_windows_shell {
-        if name == "cmd" {
+        if basename == "cmd" {
             let mut command = Command::new("cmd");
             command.args(["/D", "/S", "/C", raw]);
             command
@@ -131,6 +127,10 @@ fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Comman
             command.args(["-NoProfile", "-NonInteractive", "-Command", raw]);
             command
         }
+    } else if is_powershell {
+        let mut command = Command::new(&name);
+        command.args(["-NoProfile", "-NonInteractive", "-Command", raw]);
+        command
     } else {
         let mut command = Command::new(&name);
         let command_text = if shell_is_cd_command(raw) {
@@ -138,7 +138,7 @@ fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Comman
         } else {
             raw.to_string()
         };
-        command.args(["-lc", &command_text]);
+        command.args(["-c", &command_text]);
         command
     };
 
@@ -146,20 +146,18 @@ fn prepare_builder(raw: &str, working_dir: &Path, shell: Option<&str>) -> Comman
         .current_dir(working_dir)
         .env("GIT_PAGER", "cat")
         .env("PAGER", "cat")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("CI", "1")
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     builder
 }
 
 pub fn run(
+    state: &AppState,
     root: &Path,
     cwd: Option<&str>,
     raw: &str,
     _approved: bool,
-    timeout_secs: Option<u64>,
     shell: Option<&str>,
 ) -> Result<CommandOutput, String> {
     let parsed = parse(raw)?;
@@ -180,59 +178,60 @@ pub fn run(
 
     let mut child = builder
         .spawn()
+        .or_else(|first_error| {
+            let fallback = std::env::var("SHELL")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| {
+                    if cfg!(windows) {
+                        "cmd".into()
+                    } else {
+                        "sh".into()
+                    }
+                });
+            if fallback == shell_name(shell) {
+                return Err(first_error);
+            }
+            let mut fallback_builder =
+                prepare_builder(&parsed, &working_dir, Some(fallback.as_str()));
+            fallback_builder.spawn()
+        })
         .map_err(|e| format!("Could not start shell '{}': {e}", shell_name(shell)))?;
 
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
+    if let Err(error) = state.start_terminal(child) {
+        return Err(error);
+    }
     let (stdout_tx, stdout_rx) = mpsc::channel();
     let (stderr_tx, stderr_rx) = mpsc::channel();
 
     if let Some(pipe) = stdout_pipe {
         thread::spawn(move || {
-            let _ = stdout_tx.send(read_limited(pipe));
+            let _ = stdout_tx.send(read_all(pipe));
         });
     } else {
         let _ = stdout_tx.send(String::new());
     }
     if let Some(pipe) = stderr_pipe {
         thread::spawn(move || {
-            let _ = stderr_tx.send(read_limited(pipe));
+            let _ = stderr_tx.send(read_all(pipe));
         });
     } else {
         let _ = stderr_tx.send(String::new());
     }
 
-    let limit = Duration::from_secs(
-        timeout_secs
-            .unwrap_or(DEFAULT_TIMEOUT_SECS)
-            .clamp(1, MAX_TIMEOUT_SECS),
-    );
-    let mut timed_out = false;
     let code = loop {
-        match child.try_wait() {
+        match state.terminal_try_wait() {
             Ok(Some(status)) => break status.code().unwrap_or(-1),
-            Ok(None) if started.elapsed() > limit => {
-                #[cfg(unix)]
-                unsafe {
-                    libc::killpg(child.id() as i32, libc::SIGKILL);
-                }
-                #[cfg(not(unix))]
-                let _ = child.kill();
-                let _ = child.wait();
-                timed_out = true;
-                break -1;
-            }
             Ok(None) => thread::sleep(Duration::from_millis(20)),
             Err(e) => return Err(format!("Command failed: {e}")),
         }
     };
+    state.finish_terminal();
 
-    let mut stdout = stdout_rx
-        .recv_timeout(Duration::from_secs(2))
-        .unwrap_or_default();
-    let stderr = stderr_rx
-        .recv_timeout(Duration::from_secs(2))
-        .unwrap_or_default();
+    let mut stdout = stdout_rx.recv().unwrap_or_default();
+    let stderr = stderr_rx.recv().unwrap_or_default();
     let mut cwd_result = None;
 
     if let Some(index) = stdout.rfind(CWD_MARKER) {
@@ -245,14 +244,10 @@ pub fn run(
     Ok(CommandOutput {
         command: parsed,
         stdout,
-        stderr: if timed_out {
-            format!("{stderr}\nCommand stopped after {}s", limit.as_secs())
-        } else {
-            stderr
-        },
+        stderr,
         code,
         duration_ms: started.elapsed().as_millis() as u64,
-        timed_out,
+        timed_out: false,
         cwd: cwd_result,
     })
 }
@@ -268,5 +263,16 @@ mod tests {
         assert!(parse("echo $HOME").is_ok());
         assert!(parse("cat a && cat b").is_ok());
         assert!(parse("").is_err());
+    }
+
+    #[test]
+    fn preserves_double_dash_git_arguments() {
+        let command = "git reset --hard origin/main";
+        let builder = prepare_builder(command, Path::new("/tmp"), Some("bash"));
+        let args: Vec<String> = builder
+            .get_args()
+            .map(|arg| arg.to_string_lossy().to_string())
+            .collect();
+        assert_eq!(args, vec!["-c", command]);
     }
 }

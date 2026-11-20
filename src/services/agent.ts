@@ -12,11 +12,10 @@ import type { CommandOutput } from "@/types";
 /** Run one command in the integrated terminal, approved by the loop. */
 export async function runAgentCommand(
   command: string,
-  options: { approved?: boolean; timeoutSecs?: number } = {},
+  options: { approved?: boolean } = {},
 ): Promise<CommandOutput | null> {
   return useAppStore.getState().runTerminal(command, {
     approved: options.approved ?? false,
-    timeoutSecs: options.timeoutSecs ?? 300,
   });
 }
 

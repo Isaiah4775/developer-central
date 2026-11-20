@@ -308,16 +308,25 @@ export async function deleteEntry(path: string): Promise<void> {
 export async function runCommand(
   command: string,
   cwd?: string,
-  options: { approved?: boolean; timeoutSecs?: number; shell?: string } = {},
+  options: { approved?: boolean; shell?: string } = {},
 ): Promise<CommandOutput> {
   assertDesktop();
   return invoke<CommandOutput>("run_command", {
     command,
     cwd: cwd ?? null,
     approved: options.approved ?? false,
-    timeoutSecs: options.timeoutSecs ?? null,
     shell: options.shell ?? null,
   });
+}
+
+export async function writeTerminalInput(input: string): Promise<void> {
+  assertDesktop();
+  return invoke<void>("write_terminal_input", { input });
+}
+
+export async function terminateTerminal(): Promise<void> {
+  assertDesktop();
+  return invoke<void>("terminate_terminal");
 }
 
 /* -------------------------------- settings ------------------------------- */
@@ -342,6 +351,17 @@ export async function recentProjects(): Promise<string[]> {
 export async function appInfo(): Promise<AppInfo> {
   assertDesktop();
   return invoke<AppInfo>("app_info");
+}
+
+export interface UpdateResult {
+  updated: boolean;
+  message: string;
+  output: string;
+}
+
+export async function updateApp(path?: string): Promise<UpdateResult> {
+  assertDesktop();
+  return invoke<UpdateResult>("update_app", { path: path ?? null });
 }
 
 /** Shut the whole process down (the frontend guards this with a save check). */

@@ -29,6 +29,8 @@ export function BottomPanel() {
   const togglePanel = useAppStore((state) => state.togglePanel);
   const clearTerminal = useAppStore((state) => state.clearTerminal);
   const clearOutput = useAppStore((state) => state.clearOutput);
+  const terminalRunning = useAppStore((state) => state.terminalRunning);
+  const terminateTerminal = useAppStore((state) => state.terminateTerminal);
   const refreshGit = useAppStore((state) => state.refreshGit);
   const outputCount = useAppStore((state) => state.output.length);
 
@@ -53,6 +55,17 @@ export function BottomPanel() {
         </div>
         <div className="panel__actions">
           {panelView === "terminal" ? (
+            <>
+              {terminalRunning ? (
+                <button
+                  className="icon-button"
+                  onClick={() => void terminateTerminal()}
+                  title="Terminate command"
+                  aria-label="Terminate command"
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              ) : null}
             <button
               className="icon-button"
               onClick={clearTerminal}
@@ -61,6 +74,7 @@ export function BottomPanel() {
             >
               <Icon name="trash" size={14} />
             </button>
+            </>
           ) : null}
           {panelView === "output" ? (
             <button

@@ -181,6 +181,7 @@ export interface AppStore {
   terminalLines: TerminalLine[];
   terminalHistory: string[];
   terminalCwd: string;
+  terminalRunning: boolean;
   /** Bumped when the terminal becomes visible so its input can take focus. */
   terminalFocusToken: number;
 
@@ -228,8 +229,10 @@ export interface AppStore {
 
   runTerminal: (
     command: string,
-    options?: { approved?: boolean; timeoutSecs?: number },
+    options?: { approved?: boolean },
   ) => Promise<CommandOutput | null>;
+  writeTerminalInput: (input: string) => Promise<void>;
+  terminateTerminal: () => Promise<void>;
   clearTerminal: () => void;
   setTerminalCwd: (path: string) => void;
 
@@ -288,6 +291,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   ],
   terminalHistory: [],
   terminalCwd: "",
+  terminalRunning: false,
   terminalFocusToken: 0,
 
   output: [],
@@ -939,10 +943,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return null;
     }
 
+    set({ terminalRunning: true });
     const attempt = (approved: boolean) =>
       backend.runCommand(trimmed, get().terminalCwd || undefined, {
         approved,
-        timeoutSecs: options?.timeoutSecs,
         shell: get().settings.terminal.shell,
       });
 
@@ -1006,6 +1010,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
         ],
       }));
       return null;
+    } finally {
+      set({ terminalRunning: false });
+    }
+  },
+
+  async terminateTerminal() {
+    try {
+      await backend.terminateTerminal();
+    } catch (error) {
+      get().toast("error", backend.errorMessage(error));
+    }
+  },
+
+  async writeTerminalInput(input) {
+    try {
+      await backend.writeTerminalInput(input);
+    } catch (error) {
+      get().toast("error", backend.errorMessage(error));
     }
   },
 

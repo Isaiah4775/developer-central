@@ -6,8 +6,6 @@ use std::fs;
 use std::path::Path;
 use tauri::State;
 
-const MAX_TEXT_BYTES: u64 = 2_000_000;
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextFile {
@@ -41,13 +39,6 @@ pub fn read_text_file(state: State<'_, AppState>, path: String) -> CmdResult<Tex
     if metadata.is_dir() {
         return Err("That path is a directory".into());
     }
-    if metadata.len() > MAX_TEXT_BYTES {
-        return Err(format!(
-            "File is too large to open here ({} KB limit)",
-            MAX_TEXT_BYTES / 1000
-        ));
-    }
-
     let bytes = fs::read(&target).map_err(|e| format!("Cannot read file: {e}"))?;
     let probe = &bytes[..bytes.len().min(8000)];
     if probe.contains(&0) {

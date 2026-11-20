@@ -1,4 +1,5 @@
 use serde::Serialize;
+use std::path::Path;
 use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Clone, Serialize)]
@@ -10,6 +11,14 @@ pub struct AppInfo {
     pub os: String,
     pub arch: String,
     pub runtime: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateResult {
+    pub updated: bool,
+    pub message: String,
+    pub output: String,
 }
 
 #[cfg(test)]
@@ -48,7 +57,11 @@ pub fn app_info(app: AppHandle) -> AppInfo {
         .product_name
         .clone()
         .unwrap_or_else(|| package.name.clone());
-    let version = display_version(package.version.major, package.version.minor, package.version.patch);
+    let version = display_version(
+        package.version.major,
+        package.version.minor,
+        package.version.patch,
+    );
     AppInfo {
         name,
         version,
@@ -57,4 +70,19 @@ pub fn app_info(app: AppHandle) -> AppInfo {
         arch: std::env::consts::ARCH.to_string(),
         runtime: "Tauri / system WebView".to_string(),
     }
+}
+
+#[tauri::command]
+pub async fn update_app(path: Option<String>) -> Result<UpdateResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::services::updater::update(path.as_deref().map(Path::new)).map(|result| {
+            UpdateResult {
+                updated: result.updated,
+                message: result.message,
+                output: result.output,
+            }
+        })
+    })
+    .await
+    .map_err(|error| format!("Update task failed: {error}"))?
 }

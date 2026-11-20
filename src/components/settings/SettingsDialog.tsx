@@ -14,7 +14,7 @@ import type {
   Settings,
   TerminalSettings,
 } from "@/types";
-import { isDesktop } from "@/services/backend";
+import { isDesktop, updateApp } from "@/services/backend";
 import { clearProviderKey, hasProviderKey, saveProviderKey } from "@/services/ai";
 import {
   MAX_PROVIDERS,
@@ -489,6 +489,23 @@ export function SettingsDialog() {
   const project = useAppStore((state) => state.project);
 
   const [section, setSection] = useState<SectionId>("appearance");
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updateNote, setUpdateNote] = useState<string | null>(null);
+
+  const runUpdate = async () => {
+    setUpdateBusy(true);
+    setUpdateNote(null);
+    try {
+      const result = await updateApp(project?.path);
+      setUpdateNote(
+        result.output.trim() ? `${result.message}\n\n${result.output.trim()}` : result.message,
+      );
+    } catch (error) {
+      setUpdateNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -629,17 +646,14 @@ export function SettingsDialog() {
                 />
               </Row>
               <Row label="Shell" hint="Used to execute terminal commands.">
-                <select
+                <input
+                  type="text"
                   className="select"
-                  style={{ width: 120 }}
+                  style={{ width: 180 }}
                   value={settings.terminal.shell}
                   onChange={(event) => setTerminal({ shell: event.target.value })}
-                >
-                  <option value="zsh">zsh</option>
-                  <option value="bash">bash</option>
-                  <option value="fish">fish</option>
-                  <option value="sh">sh</option>
-                </select>
+                  placeholder="Shell executable or path"
+                />
               </Row>
             </div>
             <p className="settings__note">
@@ -1010,7 +1024,7 @@ export function SettingsDialog() {
               </Row>
               <div className="settings__row">
                 <div>
-                  <div className="settings__row-label">Project sandbox</div>
+                  <div className="settings__row-label">IDE file sandbox</div>
                   <div className="settings__row-hint">
                     Every read and write is canonicalised and checked against this root.
                   </div>
@@ -1024,13 +1038,13 @@ export function SettingsDialog() {
               <div className="settings__row">
                 <div className="settings__row-label">Command execution</div>
                 <div className="settings__row-control">
-                  <span className="chip chip--success">Allowlist only</span>
+                  <span className="chip chip--success">Native shell</span>
                 </div>
               </div>
               <div className="settings__row">
-                <div className="settings__row-label">Shell metacharacters</div>
+                <div className="settings__row-label">Shell syntax</div>
                 <div className="settings__row-control">
-                  <span className="chip chip--success">Rejected</span>
+                  <span className="chip chip--success">Supported</span>
                 </div>
               </div>
               <div className="settings__row">
@@ -1041,8 +1055,8 @@ export function SettingsDialog() {
               </div>
             </div>
             <p className="settings__note">
-              The terminal runs argv-style commands with the project root as the
-              working directory, a 15 second timeout and a 200 KB output cap.
+              The terminal runs commands through any configured shell, with standard input,
+              Git prompts, unlimited runtime, and unlimited output. A project is optional.
             </p>
           </>
         );
@@ -1085,11 +1099,28 @@ export function SettingsDialog() {
                   </span>
                 </div>
               </div>
+              <div className="settings__row">
+                <div>
+                  <div className="settings__row-label">Application updates</div>
+                  <div className="settings__row-hint">
+                    Pull changes from the Developer Central repository and rebuild the app.
+                  </div>
+                </div>
+                <div className="settings__row-control">
+                  <button
+                    className="btn btn--sm btn--primary"
+                    onClick={() => void runUpdate()}
+                    disabled={!isDesktop || updateBusy}
+                  >
+                    {updateBusy ? "Updating…" : "Check for updates"}
+                  </button>
+                </div>
+              </div>
             </div>
+            {updateNote ? <pre className="settings__note">{updateNote}</pre> : null}
             <p className="settings__note">
-              Next stages: AI provider layer, chat workspace, agent tools, git
-              workflow, extensions and automations. This build intentionally stops at
-              the foundation.
+              Updates require a local source checkout with Git, npm and the Tauri build
+              toolchain installed. The running app is not replaced automatically.
             </p>
           </>
         );
