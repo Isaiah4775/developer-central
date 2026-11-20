@@ -293,7 +293,7 @@ async function execCommand(call: ToolCall): Promise<string> {
   }
 
   updateStep(step.id, { status: "running" });
-  const result = await runAgentCommand(command, { approved: true, timeoutSecs: 300 });
+  const result = await runAgentCommand(command, { approved: true });
   if (!result) {
     return failure(step, "The command did not run.");
   }

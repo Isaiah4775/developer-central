@@ -1041,8 +1041,8 @@ export function SettingsDialog() {
               </div>
             </div>
             <p className="settings__note">
-              The terminal runs argv-style commands with the project root as the
-              working directory, a 15 second timeout and a 200 KB output cap.
+              The terminal runs commands through your configured shell with the
+              project root as the working directory. Commands have no time or output cap.
             </p>
           </>
         );

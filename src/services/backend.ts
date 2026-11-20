@@ -308,14 +308,13 @@ export async function deleteEntry(path: string): Promise<void> {
 export async function runCommand(
   command: string,
   cwd?: string,
-  options: { approved?: boolean; timeoutSecs?: number; shell?: string } = {},
+  options: { approved?: boolean; shell?: string } = {},
 ): Promise<CommandOutput> {
   assertDesktop();
   return invoke<CommandOutput>("run_command", {
     command,
     cwd: cwd ?? null,
     approved: options.approved ?? false,
-    timeoutSecs: options.timeoutSecs ?? null,
     shell: options.shell ?? null,
   });
 }

@@ -14,7 +14,6 @@ pub fn run_command(
     command: String,
     cwd: Option<String>,
     approved: Option<bool>,
-    timeout_secs: Option<u64>,
     shell: Option<String>,
 ) -> CmdResult<CommandOutput> {
     let root = state.require_root()?;
@@ -23,7 +22,6 @@ pub fn run_command(
         cwd.as_deref(),
         &command,
         approved.unwrap_or(false),
-        timeout_secs,
         shell.as_deref(),
     )
 }

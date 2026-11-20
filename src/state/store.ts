@@ -228,7 +228,7 @@ export interface AppStore {
 
   runTerminal: (
     command: string,
-    options?: { approved?: boolean; timeoutSecs?: number },
+    options?: { approved?: boolean },
   ) => Promise<CommandOutput | null>;
   clearTerminal: () => void;
   setTerminalCwd: (path: string) => void;
@@ -942,7 +942,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const attempt = (approved: boolean) =>
       backend.runCommand(trimmed, get().terminalCwd || undefined, {
         approved,
-        timeoutSecs: options?.timeoutSecs,
         shell: get().settings.terminal.shell,
       });
 

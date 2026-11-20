@@ -133,8 +133,8 @@ lives only in Rust, so the UI cannot widen the sandbox it operates in.
 - **Real shell.** Terminal commands use the configured shell and support pipes,
   redirects, globs, environment variables and normal system executables. Terminal
   commands run with the same permissions as the desktop app.
-- **Bounded output and time.** Commands stop after 15 seconds (whole process group,
-  so child processes die too) and output is capped at 200 KB before it reaches the UI.
+- **Native execution.** Commands run until they exit and their complete stdout and stderr
+  are returned to the UI.
 - **Credentials.** API keys and integration tokens are written to the OS keychain by
   Rust and never returned to the frontend — the UI only learns whether one exists.
   A `0600` `secrets.json` is used only when the keychain is unavailable. GitHub access

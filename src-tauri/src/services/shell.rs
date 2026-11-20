@@ -8,9 +8,6 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-const OUTPUT_LIMIT: usize = 200_000;
-pub const DEFAULT_TIMEOUT_SECS: u64 = 15;
-const MAX_TIMEOUT_SECS: u64 = 900;
 const CWD_MARKER: &str = "__DCC_CWD__=";
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,19 +44,9 @@ pub fn parse(raw: &str) -> Result<String, String> {
     Ok(trimmed.to_string())
 }
 
-fn read_limited<R: Read>(mut reader: R) -> String {
+fn read_all<R: Read>(mut reader: R) -> String {
     let mut buffer = Vec::new();
-    let mut chunk = [0u8; 8192];
-    while buffer.len() < OUTPUT_LIMIT {
-        match reader.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => {
-                let take = n.min(OUTPUT_LIMIT - buffer.len());
-                buffer.extend_from_slice(&chunk[..take]);
-            }
-            Err(_) => break,
-        }
-    }
+    let _ = reader.read_to_end(&mut buffer);
     String::from_utf8_lossy(&buffer).to_string()
 }
 
@@ -159,7 +146,6 @@ pub fn run(
     cwd: Option<&str>,
     raw: &str,
     _approved: bool,
-    timeout_secs: Option<u64>,
     shell: Option<&str>,
 ) -> Result<CommandOutput, String> {
     let parsed = parse(raw)?;
@@ -189,50 +175,29 @@ pub fn run(
 
     if let Some(pipe) = stdout_pipe {
         thread::spawn(move || {
-            let _ = stdout_tx.send(read_limited(pipe));
+            let _ = stdout_tx.send(read_all(pipe));
         });
     } else {
         let _ = stdout_tx.send(String::new());
     }
     if let Some(pipe) = stderr_pipe {
         thread::spawn(move || {
-            let _ = stderr_tx.send(read_limited(pipe));
+            let _ = stderr_tx.send(read_all(pipe));
         });
     } else {
         let _ = stderr_tx.send(String::new());
     }
 
-    let limit = Duration::from_secs(
-        timeout_secs
-            .unwrap_or(DEFAULT_TIMEOUT_SECS)
-            .clamp(1, MAX_TIMEOUT_SECS),
-    );
-    let mut timed_out = false;
     let code = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status.code().unwrap_or(-1),
-            Ok(None) if started.elapsed() > limit => {
-                #[cfg(unix)]
-                unsafe {
-                    libc::killpg(child.id() as i32, libc::SIGKILL);
-                }
-                #[cfg(not(unix))]
-                let _ = child.kill();
-                let _ = child.wait();
-                timed_out = true;
-                break -1;
-            }
             Ok(None) => thread::sleep(Duration::from_millis(20)),
             Err(e) => return Err(format!("Command failed: {e}")),
         }
     };
 
-    let mut stdout = stdout_rx
-        .recv_timeout(Duration::from_secs(2))
-        .unwrap_or_default();
-    let stderr = stderr_rx
-        .recv_timeout(Duration::from_secs(2))
-        .unwrap_or_default();
+    let mut stdout = stdout_rx.recv().unwrap_or_default();
+    let stderr = stderr_rx.recv().unwrap_or_default();
     let mut cwd_result = None;
 
     if let Some(index) = stdout.rfind(CWD_MARKER) {
@@ -245,14 +210,10 @@ pub fn run(
     Ok(CommandOutput {
         command: parsed,
         stdout,
-        stderr: if timed_out {
-            format!("{stderr}\nCommand stopped after {}s", limit.as_secs())
-        } else {
-            stderr
-        },
+        stderr,
         code,
         duration_ms: started.elapsed().as_millis() as u64,
-        timed_out,
+        timed_out: false,
         cwd: cwd_result,
     })
 }
