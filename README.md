@@ -4,10 +4,7 @@ A local-first desktop workspace for developers. **Tauri 2 + Rust** on the backen
 **React 19 + TypeScript + CodeMirror 6** on the frontend, bundled as a native macOS
 app (5.6 MB, no runtime to install).
 
-You open a folder and get a real code editor, a native shell terminal, a coding agent
-that edits files with your approval, full Git and GitHub workflows, editor/Docker
-tooling, five third-party integrations, local plugins, and one dashboard that shows
-the project at a glance.
+You open a folder and get a code editor, a native shell terminal, a coding agent, Git and GitHub workflows, editor/Docker tooling, third-party integrations, local plugins, and one dashboard that showsthe project at a glance.
 
 ---
 
