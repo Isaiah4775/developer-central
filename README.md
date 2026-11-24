@@ -2,7 +2,6 @@
 
 Developer Central is a desktop workspace that keeps project files, source control, terminal work, AI assistance, integrations, and Docker in one interface.
 
-Built with Tauri 2, Rust, React 19, TypeScript, and CodeMirror 6.
 
 ## What you can do
 
