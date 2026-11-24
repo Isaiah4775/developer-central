@@ -129,7 +129,7 @@ fn git_failure(args: &[&str], stderr: &[u8]) -> String {
     if detail.is_empty() {
         format!("git {} failed", args.join(" "))
     } else {
-        detail
+        detail.to_string()
     }
 }
 

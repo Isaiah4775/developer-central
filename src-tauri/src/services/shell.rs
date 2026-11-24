@@ -3,11 +3,13 @@
 use crate::state::AppState;
 use serde::Serialize;
 use std::io::Read;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const CWD_MARKER: &str = "__DCC_CWD__=";
 
@@ -23,15 +25,102 @@ pub struct CommandOutput {
     pub cwd: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Permission {
     Safe,
     Confirm,
 }
 
-pub fn classify(_program: &str, _args: &[String]) -> Permission {
-    Permission::Safe
+fn audit_path() -> Option<PathBuf> {
+    let base = if cfg!(windows) {
+        std::env::var_os("APPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_STATE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
+    }?;
+    Some(base.join("com.developercentral").join("terminal-audit.jsonl"))
+}
+
+fn redact_command(command: &str) -> String {
+    command
+        .split_whitespace()
+        .map(|part| {
+            let lower = part.to_lowercase();
+            if ["token=", "password=", "api_key=", "apikey=", "secret="]
+                .iter()
+                .any(|key| lower.starts_with(key))
+            {
+                format!("{}[redacted]", part.split('=').next().unwrap_or("secret"))
+            } else {
+                part.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn audit(command: &str, approved: bool, result: &str) {
+    let Some(path) = audit_path() else {
+        return;
+    };
+    let Some(parent) = path.parent() else {
+        return;
+    };
+    if std::fs::create_dir_all(parent).is_err() {
+        return;
+    }
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|value| value.as_secs())
+        .unwrap_or_default();
+    let line = serde_json::json!({
+        "timestamp": timestamp,
+        "approved": approved,
+        "command": redact_command(command),
+        "result": result,
+    });
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+pub fn classify(program: &str, args: &[String]) -> Permission {
+    let command = std::iter::once(program)
+        .chain(args.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    let dangerous = [
+        "rm ",
+        "rm\t",
+        "rmdir",
+        "del ",
+        "erase ",
+        "sudo ",
+        "su ",
+        "chmod ",
+        "chown ",
+        "kill ",
+        "pkill ",
+        "shutdown",
+        "reboot",
+        "git reset --hard",
+        "git clean",
+        "git push --force",
+        "git push -f",
+        "npm publish",
+        "docker system prune",
+        "docker volume rm",
+    ];
+    if dangerous.iter().any(|needle| command.contains(needle)) {
+        Permission::Confirm
+    } else {
+        Permission::Safe
+    }
 }
 
 pub fn parse(raw: &str) -> Result<String, String> {
@@ -157,10 +246,22 @@ pub fn run(
     root: &Path,
     cwd: Option<&str>,
     raw: &str,
-    _approved: bool,
+    approved: bool,
     shell: Option<&str>,
 ) -> Result<CommandOutput, String> {
     let parsed = parse(raw)?;
+    let first = parsed.split_whitespace().next().unwrap_or_default();
+    let rest = parsed
+        .strip_prefix(first)
+        .unwrap_or_default()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    if matches!(classify(first, &rest), Permission::Confirm) && !approved {
+        audit(&parsed, false, "blocked");
+        return Err("This command needs your approval before it can run.".into());
+    }
+    audit(&parsed, approved, "started");
     let working_dir = resolve_working_dir(root, cwd)?;
     let started = Instant::now();
 
@@ -225,10 +326,14 @@ pub fn run(
         match state.terminal_try_wait() {
             Ok(Some(status)) => break status.code().unwrap_or(-1),
             Ok(None) => thread::sleep(Duration::from_millis(20)),
-            Err(e) => return Err(format!("Command failed: {e}")),
+            Err(e) => {
+                audit(&parsed, approved, "wait_failed");
+                return Err(format!("Command failed: {e}"));
+            }
         }
     };
     state.finish_terminal();
+    audit(&parsed, approved, &format!("exit:{code}"));
 
     let mut stdout = stdout_rx.recv().unwrap_or_default();
     let stderr = stderr_rx.recv().unwrap_or_default();
@@ -274,5 +379,22 @@ mod tests {
             .map(|arg| arg.to_string_lossy().to_string())
             .collect();
         assert_eq!(args, vec!["-c", command]);
+    }
+
+    #[test]
+    fn requires_approval_for_destructive_commands() {
+        assert_eq!(
+            classify("git", &["reset".into(), "--hard".into()]),
+            Permission::Confirm
+        );
+        assert_eq!(classify("cargo", &["test".into()]), Permission::Safe);
+    }
+
+    #[test]
+    fn audit_redacts_common_inline_secrets() {
+        assert_eq!(
+            redact_command("curl token=abc123 password=hunter2"),
+            "curl token[redacted] password[redacted]"
+        );
     }
 }

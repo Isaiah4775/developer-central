@@ -28,6 +28,15 @@ export interface ContentHit {
   text: string;
 }
 
+export interface Problem {
+  severity: "error" | "warning" | "info";
+  path: string | null;
+  line: number | null;
+  column: number | null;
+  message: string;
+  source: string;
+}
+
 export interface GitInfo {
   isRepo: boolean;
   branch: string | null;

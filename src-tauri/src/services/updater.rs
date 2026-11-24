@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const REPOSITORY: &str = "Isaiah4775/dev-command-center";
+const REPOSITORY: &str = "Isaiah4775/developer-central";
+const LEGACY_REPOSITORY: &str = "Isaiah4775/dev-command-center";
 
 #[derive(Debug)]
 pub struct UpdateResult {
@@ -30,7 +31,7 @@ fn repo_root(path: Option<&Path>) -> Result<PathBuf, String> {
     }
 
     Err(
-        "Source checkout not found. Open the local dev-command-center repository first, then try again."
+        "Source checkout not found. Open the local developer-central repository first, then try again."
             .into(),
     )
 }
@@ -63,7 +64,10 @@ fn run(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
 pub fn update(path: Option<&Path>) -> Result<UpdateResult, String> {
     let root = repo_root(path)?;
     let remote = run(&root, "git", &["remote", "get-url", "origin"])?;
-    if !remote.to_lowercase().contains(&REPOSITORY.to_lowercase()) {
+    let remote = remote.to_lowercase();
+    if !remote.contains(&REPOSITORY.to_lowercase())
+        && !remote.contains(&LEGACY_REPOSITORY.to_lowercase())
+    {
         return Err(format!(
             "The selected folder is not {REPOSITORY}. Git remote: {}",
             remote.trim()

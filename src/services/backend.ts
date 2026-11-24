@@ -23,6 +23,7 @@ import type {
   GitInfo,
   GitStatus,
   ProjectInfo,
+  Problem,
   SearchHit,
   Settings,
   TextFile,
@@ -89,6 +90,11 @@ export async function searchFiles(query: string): Promise<SearchHit[]> {
 export async function searchProject(query: string): Promise<ContentHit[]> {
   assertDesktop();
   return invoke<ContentHit[]>("search_project", { query });
+}
+
+export async function diagnoseProject(): Promise<Problem[]> {
+  assertDesktop();
+  return invoke<Problem[]>("diagnose_project");
 }
 
 /** Bounded text snapshot of the project, used for "attach whole project" context. */
@@ -213,6 +219,44 @@ export async function githubPullRequests(): Promise<GitHubItem[]> {
 export async function githubIssues(): Promise<GitHubItem[]> {
   assertDesktop();
   return invoke<GitHubItem[]>("github_issues");
+}
+
+export async function githubCreateIssue(title: string, body: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("github_create_issue", { title, body });
+}
+
+export async function githubCreatePullRequest(
+  title: string,
+  body: string,
+  base?: string,
+): Promise<string> {
+  assertDesktop();
+  return invoke<string>("github_create_pull_request", {
+    title,
+    body,
+    base: base ?? null,
+  });
+}
+
+export async function githubCommentIssue(number: number, body: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("github_comment_issue", { number, body });
+}
+
+export async function githubCommentPullRequest(number: number, body: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("github_comment_pull_request", { number, body });
+}
+
+export async function githubReviewPullRequest(number: number, approve: boolean): Promise<string> {
+  assertDesktop();
+  return invoke<string>("github_review_pull_request", { number, approve });
+}
+
+export async function githubMergePullRequest(number: number): Promise<string> {
+  assertDesktop();
+  return invoke<string>("github_merge_pull_request", { number });
 }
 
 export async function editorsList(): Promise<EditorInfo[]> {
