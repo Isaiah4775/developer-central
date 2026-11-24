@@ -97,6 +97,12 @@ export async function diagnoseProject(): Promise<Problem[]> {
   return invoke<Problem[]>("diagnose_project");
 }
 
+/** Format buffer contents with the file's external formatter (prettier, rustfmt, …). */
+export async function formatFile(path: string, content: string, language: string): Promise<string> {
+  assertDesktop();
+  return invoke<string>("format_file", { path, content, language });
+}
+
 /** Bounded text snapshot of the project, used for "attach whole project" context. */
 export async function projectSnapshot(): Promise<{ path: string; content: string }[]> {
   assertDesktop();

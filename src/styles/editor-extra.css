@@ -1,0 +1,127 @@
+/* Editor extras: minimap, hover tooltip, outline panel. */
+
+.editor-with-minimap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.editor-with-minimap .code-host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.minimap {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 100%;
+  border-left: 1px solid var(--border);
+  background: var(--bg-base);
+  cursor: pointer;
+}
+
+.editor-hover {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.55;
+  max-width: 360px;
+  padding: 7px 9px;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+/* Outline panel */
+.outline-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.outline-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 6px 12px;
+}
+
+.outline-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.outline-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.outline-item__kind {
+  flex-shrink: 0;
+  width: 56px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.outline-item__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.outline-item__line {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sidebar view switcher (Explorer / Outline) */
+.sidebar__switch {
+  display: flex;
+  gap: 2px;
+  padding: 6px 6px 2px;
+  flex-shrink: 0;
+}
+
+.sidebar__switch-item {
+  flex: 1;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sidebar__switch-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.sidebar__switch-item--active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.editor-loading {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}

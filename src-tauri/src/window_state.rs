@@ -125,33 +125,58 @@ mod tests {
     use super::*;
 
     fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
-        Rect { x, y, width, height }
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     #[test]
     fn keeps_geometry_that_is_visible() {
         let monitors = [rect(0, 0, 1920, 1080)];
-        let geometry = WindowGeometry { width: 1440, height: 900, x: 200, y: 120 };
+        let geometry = WindowGeometry {
+            width: 1440,
+            height: 900,
+            x: 200,
+            y: 120,
+        };
         assert_eq!(resolve_origin(geometry, &monitors), (200, 120));
     }
 
     #[test]
     fn rehomes_offscreen_geometry() {
         let monitors = [rect(0, 0, 1920, 1080)];
-        let geometry = WindowGeometry { width: 1440, height: 900, x: 5000, y: -3000 };
+        let geometry = WindowGeometry {
+            width: 1440,
+            height: 900,
+            x: 5000,
+            y: -3000,
+        };
         assert_eq!(resolve_origin(geometry, &monitors), (80, 80));
     }
 
     #[test]
     fn accepts_a_second_monitor() {
         let monitors = [rect(0, 0, 1920, 1080), rect(1920, 0, 1920, 1080)];
-        let geometry = WindowGeometry { width: 1200, height: 800, x: 2200, y: 100 };
+        let geometry = WindowGeometry {
+            width: 1200,
+            height: 800,
+            x: 2200,
+            y: 100,
+        };
         assert_eq!(resolve_origin(geometry, &monitors), (2200, 100));
     }
 
     #[test]
     fn keeps_geometry_without_monitor_information() {
-        let geometry = WindowGeometry { width: 1440, height: 900, x: -80, y: -40 };
+        let geometry = WindowGeometry {
+            width: 1440,
+            height: 900,
+            x: -80,
+            y: -40,
+        };
         assert_eq!(resolve_origin(geometry, &[]), (-80, -40));
     }
 }

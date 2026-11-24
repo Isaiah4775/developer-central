@@ -86,7 +86,10 @@ fn validate(manifest: &Manifest) -> Result<(), String> {
         ));
     }
     if manifest.name.trim().is_empty() || manifest.name.len() > 80 {
-        return Err(format!("Plugin {:?} needs a name of up to 80 characters.", manifest.id));
+        return Err(format!(
+            "Plugin {:?} needs a name of up to 80 characters.",
+            manifest.id
+        ));
     }
     if manifest.commands.is_empty() || manifest.commands.len() > MAX_COMMANDS {
         return Err(format!(
@@ -118,8 +121,8 @@ fn validate(manifest: &Manifest) -> Result<(), String> {
 }
 
 fn load_one(path: &Path, disabled: &[String]) -> Result<Plugin, String> {
-    let raw = fs::read_to_string(path)
-        .map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+    let raw =
+        fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
     let manifest: Manifest = serde_json::from_str(&raw)
         .map_err(|e| format!("{} is not a valid plugin manifest: {e}", path.display()))?;
     validate(&manifest)?;
@@ -144,7 +147,12 @@ fn load_one(path: &Path, disabled: &[String]) -> Result<Plugin, String> {
 pub fn list(app: &AppHandle, disabled: &[String]) -> PluginList {
     let dir = match plugins_dir(app) {
         Ok(dir) => dir,
-        Err(_) => return PluginList { dir: String::new(), plugins: Vec::new() },
+        Err(_) => {
+            return PluginList {
+                dir: String::new(),
+                plugins: Vec::new(),
+            }
+        }
     };
     let mut plugins = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -170,7 +178,10 @@ pub fn list(app: &AppHandle, disabled: &[String]) -> PluginList {
         }
     }
     plugins.sort_by(|a, b| a.name.cmp(&b.name));
-    PluginList { dir: dir.to_string_lossy().to_string(), plugins }
+    PluginList {
+        dir: dir.to_string_lossy().to_string(),
+        plugins,
+    }
 }
 
 #[cfg(test)]

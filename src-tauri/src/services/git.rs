@@ -66,7 +66,12 @@ pub fn inspect(root: &Path) -> GitInfo {
 
     let head_raw = match fs::read_to_string(git_dir.join("HEAD")) {
         Ok(value) => value.trim().to_string(),
-        Err(_) => return GitInfo { is_repo: true, ..GitInfo::none() },
+        Err(_) => {
+            return GitInfo {
+                is_repo: true,
+                ..GitInfo::none()
+            }
+        }
     };
 
     // HEAD is either "ref: refs/heads/<branch>" or a detached commit hash.
@@ -76,8 +81,8 @@ pub fn inspect(root: &Path) -> GitInfo {
             .next()
             .unwrap_or(reference)
             .to_string();
-        let short = read_ref(&git_dir, reference)
-            .and_then(|hash| hash.get(0..7).map(str::to_string));
+        let short =
+            read_ref(&git_dir, reference).and_then(|hash| hash.get(0..7).map(str::to_string));
         GitInfo {
             is_repo: true,
             branch: Some(branch),
@@ -256,22 +261,29 @@ pub fn status(root: &Path) -> GitStatus {
 
     let upstream = git(
         root,
-        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+        &[
+            "rev-parse",
+            "--abbrev-ref",
+            "--symbolic-full-name",
+            "@{upstream}",
+        ],
     )
     .ok()
     .map(|value| value.trim().to_string())
     .filter(|value| !value.is_empty());
 
-    let (ahead, behind) =
-        match git(root, &["rev-list", "--left-right", "--count", "@{upstream}...HEAD"]) {
-            Ok(value) => {
-                let mut parts = value.split_whitespace();
-                let behind = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0);
-                let ahead = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0);
-                (ahead, behind)
-            }
-            Err(_) => (0, 0),
-        };
+    let (ahead, behind) = match git(
+        root,
+        &["rev-list", "--left-right", "--count", "@{upstream}...HEAD"],
+    ) {
+        Ok(value) => {
+            let mut parts = value.split_whitespace();
+            let behind = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            let ahead = parts.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            (ahead, behind)
+        }
+        Err(_) => (0, 0),
+    };
 
     GitStatus {
         is_repo: true,
@@ -386,7 +398,9 @@ fn safe_branch(name: &str) -> Result<String, String> {
     }
     if name.starts_with('-')
         || name.contains("..")
-        || name.chars().any(|c| c.is_whitespace() || "~^:?*[\\".contains(c))
+        || name
+            .chars()
+            .any(|c| c.is_whitespace() || "~^:?*[\\".contains(c))
     {
         return Err(format!("{name} is not a valid branch name"));
     }
@@ -485,7 +499,10 @@ pub fn stash_push(root: &Path, message: &str) -> Result<String, String> {
     let output = if message.is_empty() {
         git(root, &["stash", "push", "--include-untracked"])?
     } else {
-        git(root, &["stash", "push", "--include-untracked", "-m", message])?
+        git(
+            root,
+            &["stash", "push", "--include-untracked", "-m", message],
+        )?
     };
     Ok(output.trim().to_string())
 }

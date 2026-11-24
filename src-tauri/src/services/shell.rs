@@ -2,8 +2,8 @@
 
 use crate::state::AppState;
 use serde::Serialize;
-use std::io::Read;
 use std::fs::OpenOptions;
+use std::io::Read;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -12,6 +12,24 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const CWD_MARKER: &str = "__DCC_CWD__=";
+
+/// Hard ceiling for one terminal command. Override with DCC_COMMAND_TIMEOUT_SECS
+/// (clamped to 5..=3600); the process group is terminated on expiry and the
+/// result reports `timed_out: true` instead of hanging a UI thread forever.
+const DEFAULT_TIMEOUT_SECS: u64 = 120;
+const TIMEOUT_ENV: &str = "DCC_COMMAND_TIMEOUT_SECS";
+
+fn command_timeout() -> Duration {
+    timeout_from_env(std::env::var(TIMEOUT_ENV).ok().as_deref())
+}
+
+fn timeout_from_env(raw: Option<&str>) -> Duration {
+    let secs = raw
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .unwrap_or(DEFAULT_TIMEOUT_SECS)
+        .clamp(5, 3600);
+    Duration::from_secs(secs)
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,9 +58,14 @@ fn audit_path() -> Option<PathBuf> {
     } else {
         std::env::var_os("XDG_STATE_HOME")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
+            })
     }?;
-    Some(base.join("com.developercentral").join("terminal-audit.jsonl"))
+    Some(
+        base.join("com.developercentral")
+            .join("terminal-audit.jsonl"),
+    )
 }
 
 fn redact_command(command: &str) -> String {
@@ -88,12 +111,72 @@ fn audit(command: &str, approved: bool, result: &str) {
     }
 }
 
+/// Lowercased command with shell quoting/escaping removed, so `\rm`, `"rm"`
+/// and `r\m` cannot slip past substring checks while staying one token stream.
+pub fn detection_text(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| *c != '\\' && *c != '\'' && *c != '"')
+        .collect::<String>()
+        .to_lowercase()
+}
+
+/// First real token after shell wrappers (`command`, `env VAR=x`, `xargs`).
+pub fn first_token(tokens: &[String]) -> String {
+    let mut iter = tokens
+        .iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty());
+    let mut current = match iter.next() {
+        Some(value) => value,
+        None => return String::new(),
+    };
+    loop {
+        if matches!(current.as_str(), "command" | "xargs") {
+            match iter.next() {
+                Some(next) => current = next,
+                None => return String::new(),
+            }
+            continue;
+        }
+        if current == "env" {
+            // Skip assignments (a=b) and flags (-i) after `env`.
+            match iter.next() {
+                Some(next) if next.contains('=') || next.starts_with('-') => {
+                    current = next;
+                    continue;
+                }
+                Some(next) => return next,
+                None => return String::new(),
+            }
+        }
+        if current.contains('=') && !current.starts_with('=') {
+            // Leading VAR=value prefix.
+            match iter.next() {
+                Some(next) => current = next,
+                None => return String::new(),
+            }
+            continue;
+        }
+        return std::path::Path::new(&current)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or(current);
+    }
+}
+
 pub fn classify(program: &str, args: &[String]) -> Permission {
-    let command = std::iter::once(program)
-        .chain(args.iter().map(String::as_str))
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase();
+    let tokens: Vec<String> = std::iter::once(program.to_string())
+        .chain(args.iter().cloned())
+        .collect();
+    let command = detection_text(&tokens.join(" "));
+    let head = first_token(&tokens);
+    let dangerous_tokens = [
+        "rm", "rmdir", "del", "erase", "sudo", "su", "chmod", "chown", "kill", "pkill", "shutdown",
+        "reboot",
+    ];
+    if dangerous_tokens.contains(&head.as_str()) {
+        return Permission::Confirm;
+    }
     let dangerous = [
         "rm ",
         "rm\t",
@@ -301,9 +384,8 @@ pub fn run(
 
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
-    if let Err(error) = state.start_terminal(child) {
-        return Err(error);
-    }
+    let deadline = started + command_timeout();
+    state.start_terminal(child)?;
     let (stdout_tx, stdout_rx) = mpsc::channel();
     let (stderr_tx, stderr_rx) = mpsc::channel();
 
@@ -322,7 +404,21 @@ pub fn run(
         let _ = stderr_tx.send(String::new());
     }
 
+    let mut timed_out = false;
     let code = loop {
+        if Instant::now() >= deadline {
+            timed_out = true;
+            let _ = state.terminate_terminal();
+            // Give the process group a moment to exit before collecting the status.
+            thread::sleep(Duration::from_millis(200));
+            match state.terminal_try_wait() {
+                Ok(Some(status)) => break status.code().unwrap_or(-1),
+                _ => {
+                    state.finish_terminal();
+                    break -1;
+                }
+            }
+        }
         match state.terminal_try_wait() {
             Ok(Some(status)) => break status.code().unwrap_or(-1),
             Ok(None) => thread::sleep(Duration::from_millis(20)),
@@ -333,6 +429,9 @@ pub fn run(
         }
     };
     state.finish_terminal();
+    if timed_out {
+        audit(&parsed, approved, "timed_out");
+    }
     audit(&parsed, approved, &format!("exit:{code}"));
 
     let mut stdout = stdout_rx.recv().unwrap_or_default();
@@ -352,7 +451,7 @@ pub fn run(
         stderr,
         code,
         duration_ms: started.elapsed().as_millis() as u64,
-        timed_out: false,
+        timed_out,
         cwd: cwd_result,
     })
 }
@@ -388,6 +487,40 @@ mod tests {
             Permission::Confirm
         );
         assert_eq!(classify("cargo", &["test".into()]), Permission::Safe);
+    }
+
+    #[test]
+    fn timeout_is_clamped() {
+        assert_eq!(timeout_from_env(None), Duration::from_secs(120));
+        assert_eq!(timeout_from_env(Some("10")), Duration::from_secs(10));
+        assert_eq!(timeout_from_env(Some("1")), Duration::from_secs(5));
+        assert_eq!(timeout_from_env(Some("99999")), Duration::from_secs(3600));
+        assert_eq!(timeout_from_env(Some("bogus")), Duration::from_secs(120));
+    }
+
+    #[test]
+    fn classify_sees_through_wrappers_and_escapes() {
+        assert_eq!(
+            classify("command", &["rm".into(), "-rf".into()]),
+            Permission::Confirm
+        );
+        assert_eq!(
+            classify("env", &["FOO=bar".into(), "rm".into(), "x".into()]),
+            Permission::Confirm
+        );
+        assert_eq!(
+            classify("xargs", &["rm".into(), "x".into()]),
+            Permission::Confirm
+        );
+        assert_eq!(
+            classify("\\rm", &["-rf".into(), ".".into()]),
+            Permission::Confirm
+        );
+        assert_eq!(classify("ls", &["-la".into()]), Permission::Safe);
+        assert_eq!(
+            first_token(&["env".into(), "FOO=bar".into(), "rm".into()]),
+            "rm"
+        );
     }
 
     #[test]

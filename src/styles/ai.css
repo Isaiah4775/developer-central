@@ -1,0 +1,259 @@
+/* ------------------------------ AI workspace ----------------------------- */
+.ai {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border);
+}
+
+.ai__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 12px;
+  height: 34px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ai__title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.ai__select {
+  margin-left: auto;
+  height: 22px;
+  max-width: 150px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--text-primary);
+  background: var(--bg-elevated-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+
+.ai-mode {
+  flex: 1;
+  height: 21px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.ai-mode:hover {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.ai-mode--active {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+
+.ai-route__status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.ai-route__status strong {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.ai-route__arrow {
+  margin: 0 4px;
+  color: var(--text-muted);
+}
+
+.ai-route__model {
+  color: var(--text-primary);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  font-weight: 550;
+}
+
+.ai-route__dot {
+  margin: 0 3px;
+  color: var(--text-muted);
+}
+
+.ai-route__select {
+  margin-left: auto;
+  max-width: 180px;
+}
+
+.ai-route__note {
+  width: 100%;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.ai__history {
+  flex-shrink: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.ai__history-empty {
+  margin: 4px 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ai__history-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.ai__history-row:hover {
+  background: var(--bg-hover);
+}
+
+.ai__history-row--active {
+  background: var(--accent-soft);
+}
+
+.ai__history-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 6px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai__history-model {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.ai__transcript {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 12px 6px;
+}
+
+.ai__empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  max-width: 280px;
+  color: var(--text-muted);
+}
+
+.ai__empty-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ai__empty p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.ai-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ai-msg__role {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-muted);
+}
+
+.ai-msg__user {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated-2);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-msg__body {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+
+.ai-msg__error {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--danger);
+}
+
+.ai-msg__thinking {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ai-msg__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.ai-caret {
+  display: inline-block;
+  width: 6px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: ai-blink 1s steps(2, start) infinite;
+}

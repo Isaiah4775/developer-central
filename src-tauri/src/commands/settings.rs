@@ -24,17 +24,11 @@ pub struct Settings {
     pub disabled_plugins: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct IntegrationsSettings {
     /// Jira cloud instance, e.g. https://your-domain.atlassian.net
     pub jira_base_url: String,
-}
-
-impl Default for IntegrationsSettings {
-    fn default() -> Self {
-        Self { jira_base_url: String::new() }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +38,14 @@ pub struct EditorSettings {
     pub tab_size: u32,
     pub word_wrap: bool,
     pub autosave: bool,
+    #[serde(default)]
+    pub vim_mode: bool,
+    #[serde(default = "default_true")]
+    pub minimap: bool,
+    #[serde(default)]
+    pub format_on_save: bool,
+    #[serde(default = "default_true")]
+    pub show_outline: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -146,6 +148,10 @@ impl Default for EditorSettings {
             tab_size: 2,
             word_wrap: false,
             autosave: false,
+            vim_mode: false,
+            minimap: true,
+            format_on_save: false,
+            show_outline: true,
         }
     }
 }
@@ -322,7 +328,9 @@ pub fn settings_save(app: AppHandle, settings: Settings) -> CmdResult<Settings> 
 pub fn remember_project(app: &AppHandle, root: &Path) {
     let mut settings = load(app);
     let path = root.to_string_lossy().to_string();
-    settings.recent_projects.retain(|existing| existing != &path);
+    settings
+        .recent_projects
+        .retain(|existing| existing != &path);
     settings.recent_projects.insert(0, path);
     settings.recent_projects.truncate(8);
     let _ = persist(app, &settings);
@@ -335,8 +343,20 @@ mod tests {
     #[test]
     fn fresh_settings_ship_every_supported_provider() {
         let settings = Settings::default();
-        let ids: Vec<&str> = settings.ai.providers.iter().map(|p| p.id.as_str()).collect();
-        for expected in ["openai", "anthropic", "google", "deepseek", "openrouter", "custom"] {
+        let ids: Vec<&str> = settings
+            .ai
+            .providers
+            .iter()
+            .map(|p| p.id.as_str())
+            .collect();
+        for expected in [
+            "openai",
+            "anthropic",
+            "google",
+            "deepseek",
+            "openrouter",
+            "custom",
+        ] {
             assert!(ids.contains(&expected), "missing {expected}");
         }
         assert_eq!(settings.ai.active_provider, "openai");

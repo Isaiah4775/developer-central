@@ -120,8 +120,8 @@ pub fn list_directory(
         return Err(format!("{} is not a directory", target.display()));
     }
 
-    let reader = fs::read_dir(&target)
-        .map_err(|e| format!("Cannot read {}: {e}", target.display()))?;
+    let reader =
+        fs::read_dir(&target).map_err(|e| format!("Cannot read {}: {e}", target.display()))?;
 
     let mut entries: Vec<FileEntry> = reader
         .flatten()
@@ -137,12 +137,7 @@ pub fn list_directory(
     Ok(entries)
 }
 
-fn walk(
-    dir: &Path,
-    root: &Path,
-    query: &str,
-    results: &mut Vec<SearchHit>,
-) {
+fn walk(dir: &Path, root: &Path, query: &str, results: &mut Vec<SearchHit>) {
     let reader = match fs::read_dir(dir) {
         Ok(reader) => reader,
         Err(_) => return,
@@ -182,11 +177,7 @@ pub struct SnapshotFile {
     pub content: String,
 }
 
-fn collect_snapshot(
-    dir: &Path,
-    root: &Path,
-    files: &mut Vec<SnapshotFile>,
-) {
+fn collect_snapshot(dir: &Path, root: &Path, files: &mut Vec<SnapshotFile>) {
     let Ok(reader) = fs::read_dir(dir) else {
         return;
     };
@@ -255,12 +246,7 @@ pub struct ContentHit {
     pub text: String,
 }
 
-fn search_dir(
-    dir: &Path,
-    root: &Path,
-    needle: &str,
-    hits: &mut Vec<ContentHit>,
-) {
+fn search_dir(dir: &Path, root: &Path, needle: &str, hits: &mut Vec<ContentHit>) {
     let Ok(reader) = fs::read_dir(dir) else {
         return;
     };

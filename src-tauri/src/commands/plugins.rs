@@ -13,8 +13,11 @@ pub fn plugins_list(app: AppHandle) -> plugins::PluginList {
 #[tauri::command]
 pub fn plugin_set_enabled(app: AppHandle, id: String, enabled: bool) -> CmdResult<()> {
     let id = id.trim().to_string();
-    if id.is_empty() || id.len() > 48
-        || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    if id.is_empty()
+        || id.len() > 48
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
         return Err("Unknown plugin id.".into());
     }

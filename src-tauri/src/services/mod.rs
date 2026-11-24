@@ -1,4 +1,5 @@
 pub mod diagnostics;
+pub mod format;
 pub mod git;
 pub mod github;
 pub mod integrations;

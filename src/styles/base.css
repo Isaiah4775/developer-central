@@ -1,0 +1,431 @@
+
+/* ------------------------------- reset ---------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(130, 145, 170, 0.28);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(130, 145, 170, 0.5);
+  background-clip: content-box;
+}
+
+kbd {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+
+/* ------------------------------ app shell -------------------------------- */
+.app-shell {
+  display: grid;
+  grid-template-rows: var(--header-height) minmax(0, 1fr) var(--status-height);
+  height: 100vh;
+  background: var(--bg-base);
+}
+
+.workspace {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg-base);
+}
+
+.workspace__main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* -------------------------- activity rail -------------------------------- */
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 44px;
+  padding: 6px 0;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.rail__item {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.rail__item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.rail__item--active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.rail__spacer {
+  flex: 1;
+}
+
+.editor-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ------------------------------- titlebar -------------------------------- */
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--header-height);
+  padding: 0 10px 0 12px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 20;
+  user-select: none;
+}
+
+.titlebar--mac {
+  padding-left: 82px;
+}
+
+.titlebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, var(--accent-strong), var(--accent));
+  color: var(--accent-contrast);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px hsl(var(--accent-h) 80% 50% / 0.35);
+  flex-shrink: 0;
+}
+
+.titlebar__appname {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.titlebar__project {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+  padding-left: 10px;
+  margin-left: 2px;
+  border-left: 1px solid var(--border);
+}
+
+.drag-area {
+  pointer-events: none;
+}
+
+/* Drag handle behind the header content: the empty header area stays draggable
+   while buttons above it keep receiving clicks. */
+.titlebar__drag {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.titlebar__brand {
+  position: relative;
+  z-index: 1;
+}
+
+.titlebar__actions {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.icon-button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* -------------------------------- chips --------------------------------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.chip--accent {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: var(--border-accent);
+}
+
+.chip--success {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: transparent;
+}
+
+/* ------------------------------- buttons -------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background var(--transition-fast), border-color var(--transition-fast),
+    transform var(--transition-fast);
+  white-space: nowrap;
+}
+
+/* Neutral buttons only: the variant fills must survive hover, otherwise the
+   primary button loses its accent gradient and its near-black label becomes
+   unreadable on the panel. */
+.btn:not(.btn--primary, .btn--danger, .btn--ghost):hover {
+  background: var(--bg-hover);
+  border-color: var(--text-muted);
+}
+
+.btn:active {
+  transform: translateY(0.5px);
+}
+
+.btn--primary {
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent));
+  border-color: transparent;
+  color: var(--accent-contrast);
+  font-weight: 600;
+  box-shadow: 0 4px 14px hsl(var(--accent-h) 80% 50% / 0.28);
+}
+
+.btn--primary:hover {
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent));
+  filter: brightness(1.06);
+  border-color: transparent;
+}
+
+.btn--danger {
+  background: var(--danger-soft);
+  border-color: transparent;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.btn--danger:hover {
+  background: var(--danger);
+  color: var(--danger-contrast);
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.btn--ghost:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.btn--sm {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ------------------------------- split ---------------------------------- */
+.split {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.split--row {
+  flex-direction: row;
+}
+
+.split--column {
+  flex-direction: column;
+}
+
+.split__pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.split__pane--fill {
+  flex: 1;
+}
+
+.split__handle {
+  flex: 0 0 auto;
+  position: relative;
+  background: transparent;
+  transition: background var(--transition-fast);
+  touch-action: none;
+}
+
+.split--row > .split__handle {
+  width: 5px;
+  cursor: col-resize;
+  margin-left: -2px;
+  margin-right: -2px;
+  z-index: 5;
+}
+
+.split--column > .split__handle {
+  height: 5px;
+  cursor: row-resize;
+  margin-top: -2px;
+  margin-bottom: -2px;
+  z-index: 5;
+}
+
+.split__handle:hover,
+.split__handle--dragging {
+  background: var(--accent);
+}
+
+.split__handle:focus-visible {
+  outline-offset: 0;
+}

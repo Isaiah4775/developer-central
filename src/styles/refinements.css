@@ -1,0 +1,104 @@
+/*
+ * Late cascade additions: settings subheads, agent close/undo chrome and the
+ * usage dashboard. They stay at the end so they still win over earlier rules.
+ */
+
+/* ------------------------- settings polish ------------------------------- */
+
+.settings__subhead {
+  margin: 18px 0 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.settings__card .row,
+.field .row {
+  flex-wrap: wrap;
+}
+
+
+
+/* Leaving the run's summary in place forever clutters the chat; the header
+   carries a dismiss control once the agent is no longer busy. */
+.agent__close {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+/* The run's summary is gone but its files are still undoable. */
+.agent-undo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.agent-undo__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.usage-dashboard {
+  margin: 0 0 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.usage-dashboard__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.usage-dashboard__header h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.usage-dashboard__totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.usage-dashboard__totals dt {
+  color: var(--text-muted);
+}
+
+.usage-dashboard__totals dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.usage-dashboard__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.usage-dashboard__table th,
+.usage-dashboard__table td {
+  padding: 4px 6px;
+  text-align: left;
+  border-top: 1px solid var(--border);
+}
+
+.usage-dashboard__empty {
+  margin: 0;
+  color: var(--text-muted);
+}

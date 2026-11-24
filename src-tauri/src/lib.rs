@@ -99,6 +99,7 @@ pub fn run() {
             commands::project::project_snapshot,
             commands::project::git_status,
             commands::diagnostics::diagnose_project,
+            commands::format::format_file,
             commands::git::git_status_full,
             commands::git::git_branches,
             commands::git::git_file_diff,

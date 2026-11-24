@@ -618,6 +618,52 @@ export function SettingsDialog() {
                 />
               </Row>
             </div>
+            <h3 className="settings__subhead">IntelliSense & navigation</h3>
+            <div className="settings__group">
+              <Row
+                label="Vim keybindings"
+                hint="Modal editing in the editor. Escape returns to normal mode."
+              >
+                <Switch
+                  label="Vim keybindings"
+                  checked={settings.editor.vimMode}
+                  onChange={(value) => setEditor({ vimMode: value })}
+                />
+              </Row>
+              <Row label="Minimap" hint="Overview strip with click-to-jump.">
+                <Switch
+                  label="Minimap"
+                  checked={settings.editor.minimap}
+                  onChange={(value) => setEditor({ minimap: value })}
+                />
+              </Row>
+              <Row
+                label="Outline panel"
+                hint="Show the symbol outline tab in the sidebar."
+              >
+                <Switch
+                  label="Outline panel"
+                  checked={settings.editor.showOutline}
+                  onChange={(value) => setEditor({ showOutline: value })}
+                />
+              </Row>
+              <Row
+                label="Format on save"
+                hint="Run the project formatter (prettier, rustfmt, black, gofmt, shfmt) before writing."
+              >
+                <Switch
+                  label="Format on save"
+                  checked={settings.editor.formatOnSave}
+                  onChange={(value) => setEditor({ formatOnSave: value })}
+                />
+              </Row>
+            </div>
+            <p className="settings__note">
+              Diagnostics and hover messages come from the project's configured
+              typecheck/lint command. There is no language server, so completion
+              is document-local (words already in the file) rather than
+              type-aware.
+            </p>
           </>
         );
 

@@ -4,6 +4,7 @@ import {
   CONTEXT_BUDGET,
   DEFAULT_CONTEXT,
   describeContext,
+  rankProjectFiles,
   type ContextOptions,
 } from "./context";
 import type { EditorTab } from "@/types";
@@ -72,7 +73,7 @@ describe("assembleContext", () => {
   });
 
   it("stops adding sources once the budget is spent", () => {
-    const files = Array.from({ length: 6 }, (_, index) =>
+    const files = Array.from({ length: 10 }, (_, index) =>
       tab(`src/f${index}.ts`, "y".repeat(6_000)),
     );
     const built = assembleContext(
@@ -97,6 +98,27 @@ describe("describeContext", () => {
     const file = tab("src/app.ts", "a".repeat(4000));
     const built = assembleContext(options(), [], file, []);
     expect(describeContext(built)).toMatch(/^1 source · ~[\d.]+k tokens$/);
+  });
+
+  it("ranks project files by query relevance, path names first", () => {
+    const files = [
+      { path: "src/unrelated.ts", content: "nothing relevant here" },
+      { path: "src/git.ts", content: "handles staging" },
+      { path: "src/other.ts", content: "mentions git status twice: git git" },
+    ];
+    const ranked = rankProjectFiles("fix git staging", files);
+    // Path hit (weight 4) beats two body hits.
+    expect(ranked[0].path).toBe("src/git.ts");
+    expect(ranked[2].path).toBe("src/unrelated.ts");
+  });
+
+  it("keeps input order without a query or with only stop words", () => {
+    const files = [
+      { path: "src/b.ts", content: "b" },
+      { path: "src/a.ts", content: "a" },
+    ];
+    expect(rankProjectFiles(null, files)).toEqual(files);
+    expect(rankProjectFiles("the and for", files)).toEqual(files);
   });
 
   it("counts multiple sources", () => {

@@ -63,11 +63,7 @@ pub fn ai_cancel(request_id: String) {
 }
 
 #[tauri::command]
-pub async fn ai_stream(
-    app: AppHandle,
-    request_id: String,
-    payload: ChatPayload,
-) -> CmdResult<()> {
+pub async fn ai_stream(app: AppHandle, request_id: String, payload: ChatPayload) -> CmdResult<()> {
     let api_key = secrets::get(&app, &payload.provider_id).ok_or_else(|| {
         "No API key saved for this provider. Add one in Settings → AI providers.".to_string()
     })?;
@@ -82,7 +78,12 @@ pub async fn ai_stream(
         let outcome = run_stream(&handle, &id, kind, request, cancelled).await;
         match outcome {
             Ok(()) => {
-                let _ = handle.emit("ai://done", DoneEvent { request_id: id.clone() });
+                let _ = handle.emit(
+                    "ai://done",
+                    DoneEvent {
+                        request_id: id.clone(),
+                    },
+                );
             }
             Err(message) => {
                 let _ = handle.emit(

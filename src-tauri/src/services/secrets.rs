@@ -9,9 +9,9 @@ use crate::paths::CmdResult;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
 #[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
 const SERVICE: &str = "com.developercentral.ai";
@@ -99,14 +99,7 @@ fn keychain_set(account: &str, secret: &str) -> bool {
 #[cfg(target_os = "macos")]
 fn keychain_get(account: &str) -> Option<String> {
     let out = std::process::Command::new("security")
-        .args([
-            "find-generic-password",
-            "-a",
-            account,
-            "-s",
-            SERVICE,
-            "-w",
-        ])
+        .args(["find-generic-password", "-a", account, "-s", SERVICE, "-w"])
         .output()
         .ok()?;
     if !out.status.success() {

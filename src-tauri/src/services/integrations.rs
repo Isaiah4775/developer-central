@@ -49,11 +49,8 @@ fn client() -> CmdResult<reqwest::Client> {
 }
 
 fn token(app: &tauri::AppHandle, kind: &str) -> CmdResult<String> {
-    crate::services::secrets::get(app, kind).ok_or_else(|| {
-        format!(
-            "No token saved for {kind}. Add one in Settings → Integrations."
-        )
-    })
+    crate::services::secrets::get(app, kind)
+        .ok_or_else(|| format!("No token saved for {kind}. Add one in Settings → Integrations."))
 }
 
 /// Validate the Jira instance URL: https, no credentials, no path tricks.
@@ -74,7 +71,10 @@ pub fn jira_base(raw: &str) -> CmdResult<String> {
     if rest.contains('/') {
         // Allow a path prefix (e.g. a hosted instance under /jira), but never
         // a path that could smuggle a different endpoint.
-        if rest.split('/').any(|part| part == ".." || part.contains('@')) {
+        if rest
+            .split('/')
+            .any(|part| part == ".." || part.contains('@'))
+        {
             return Err("The Jira instance URL is not valid.".into());
         }
     }
@@ -105,7 +105,8 @@ async fn get_json(
             status.as_u16()
         ));
     }
-    serde_json::from_str(&body).map_err(|_| "The service returned an unreadable response.".to_string())
+    serde_json::from_str(&body)
+        .map_err(|_| "The service returned an unreadable response.".to_string())
 }
 
 async fn post_json(
@@ -136,7 +137,8 @@ async fn post_json(
             status.as_u16()
         ));
     }
-    serde_json::from_str(&body).map_err(|_| "The service returned an unreadable response.".to_string())
+    serde_json::from_str(&body)
+        .map_err(|_| "The service returned an unreadable response.".to_string())
 }
 
 fn text(value: &Value, path: &[&str]) -> String {
@@ -150,21 +152,37 @@ fn text(value: &Value, path: &[&str]) -> String {
     current.as_str().unwrap_or("").to_string()
 }
 
-pub async fn status(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> CmdResult<IntegrationStatus> {
+pub async fn status(
+    app: &tauri::AppHandle,
+    kind: &str,
+    jira_base_url: &str,
+) -> CmdResult<IntegrationStatus> {
     let kind = kind_of(kind)?;
     let secret = token(app, kind)?;
     let client = client()?;
     match kind {
         "figma" => {
             // /v1/me returns the user object itself: { id, handle, email, img_url }.
-            let me = get_json(&client, "https://api.figma.com/v1/me", &[("X-Figma-Token", &secret)]).await?;
+            let me = get_json(
+                &client,
+                "https://api.figma.com/v1/me",
+                &[("X-Figma-Token", &secret)],
+            )
+            .await?;
             let email = text(&me, &["email"]);
             let handle = text(&me, &["handle"]);
-            let account = if email.is_empty() { handle.clone() } else { email };
+            let account = if email.is_empty() {
+                handle.clone()
+            } else {
+                email
+            };
             if account.is_empty() && handle.is_empty() {
                 return Err("Figma did not return an account. Check the saved token.".into());
             }
-            Ok(IntegrationStatus { connected: true, account })
+            Ok(IntegrationStatus {
+                connected: true,
+                account,
+            })
         }
         "linear" => {
             let body = post_json(
@@ -174,7 +192,11 @@ pub async fn status(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> 
                 &json!({"query": "query { viewer { name email } }"}),
             )
             .await?;
-            if !body.get("errors").is_none_or(|errors| errors.as_array().is_none_or(|list| list.is_empty())) {
+            let has_errors = body
+                .get("errors")
+                .and_then(Value::as_array)
+                .is_some_and(|list| !list.is_empty());
+            if has_errors {
                 return Err("Linear rejected the query. Check the saved token.".into());
             }
             let name = text(&body, &["data", "viewer", "name"]);
@@ -183,12 +205,20 @@ pub async fn status(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> 
             if account.is_empty() {
                 return Err("Linear did not return an account. Check the saved token.".into());
             }
-            Ok(IntegrationStatus { connected: true, account })
+            Ok(IntegrationStatus {
+                connected: true,
+                account,
+            })
         }
         "jira" => {
             let base = jira_base(jira_base_url)?;
             let auth = basic_auth(&secret);
-            let me = get_json(&client, &format!("{base}/rest/api/3/myself"), &[("Authorization", &auth)]).await?;
+            let me = get_json(
+                &client,
+                &format!("{base}/rest/api/3/myself"),
+                &[("Authorization", &auth)],
+            )
+            .await?;
             // emailAddress can be hidden by the site's privacy settings.
             let email = text(&me, &["emailAddress"]);
             let account = if email.is_empty() {
@@ -196,13 +226,19 @@ pub async fn status(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> 
             } else {
                 email
             };
-            Ok(IntegrationStatus { connected: true, account })
+            Ok(IntegrationStatus {
+                connected: true,
+                account,
+            })
         }
         "notion" => {
             let me = get_json(
                 &client,
                 "https://api.notion.com/v1/users/me",
-                &[("Authorization", &format!("Bearer {secret}")), ("Notion-Version", "2022-06-28")],
+                &[
+                    ("Authorization", &format!("Bearer {secret}")),
+                    ("Notion-Version", "2022-06-28"),
+                ],
             )
             .await?;
             Ok(IntegrationStatus {
@@ -229,7 +265,11 @@ pub async fn status(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> 
     }
 }
 
-pub async fn items(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> CmdResult<Vec<IntegrationItem>> {
+pub async fn items(
+    app: &tauri::AppHandle,
+    kind: &str,
+    jira_base_url: &str,
+) -> CmdResult<Vec<IntegrationItem>> {
     let kind = kind_of(kind)?;
     let secret = token(app, kind)?;
     let client = client()?;
@@ -238,7 +278,12 @@ pub async fn items(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> C
             // Figma has no endpoint for "everything I can see": projects are
             // listed per team, and team ids cannot be discovered via the API.
             // Confirm the token works, then hand the user their file browser.
-            let me = get_json(&client, "https://api.figma.com/v1/me", &[("X-Figma-Token", &secret)]).await?;
+            let me = get_json(
+                &client,
+                "https://api.figma.com/v1/me",
+                &[("X-Figma-Token", &secret)],
+            )
+            .await?;
             let handle = text(&me, &["handle"]);
             if handle.is_empty() && text(&me, &["email"]).is_empty() {
                 return Err("Figma did not return an account. Check the saved token.".into());
@@ -246,7 +291,11 @@ pub async fn items(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> C
             Ok(vec![IntegrationItem {
                 id: "file-browser".into(),
                 title: "Open the Figma file browser".into(),
-                subtitle: if handle.is_empty() { String::new() } else { format!("Signed in as {handle}") },
+                subtitle: if handle.is_empty() {
+                    String::new()
+                } else {
+                    format!("Signed in as {handle}")
+                },
                 url: "https://www.figma.com/files".into(),
                 state: String::new(),
             }])
@@ -312,7 +361,10 @@ pub async fn items(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> C
             let body = post_json(
                 &client,
                 "https://api.notion.com/v1/search",
-                &[("Authorization", &format!("Bearer {secret}")), ("Notion-Version", "2022-06-28")],
+                &[
+                    ("Authorization", &format!("Bearer {secret}")),
+                    ("Notion-Version", "2022-06-28"),
+                ],
                 &json!({"page_size": 25}),
             )
             .await?;
@@ -380,7 +432,10 @@ pub async fn items(app: &tauri::AppHandle, kind: &str, jira_base_url: &str) -> C
 pub async fn slack_post(app: &tauri::AppHandle, channel: &str, message: &str) -> CmdResult<()> {
     let channel = channel.trim();
     let message = message.trim();
-    if channel.is_empty() || channel.len() > 32 || !channel.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if channel.is_empty()
+        || channel.len() > 32
+        || !channel.chars().all(|c| c.is_ascii_alphanumeric())
+    {
         return Err("Choose a channel from the list first.".into());
     }
     if message.is_empty() || message.len() > 4000 {
@@ -397,7 +452,11 @@ pub async fn slack_post(app: &tauri::AppHandle, channel: &str, message: &str) ->
     .await?;
     if body.get("ok").and_then(Value::as_bool) != Some(true) {
         let reason = text(&body, &["error"]);
-        let detail = if reason.is_empty() { String::from(".") } else { format!(": {reason}.") };
+        let detail = if reason.is_empty() {
+            String::from(".")
+        } else {
+            format!(": {reason}.")
+        };
         return Err(format!("Slack could not send the message{detail}"));
     }
     Ok(())
@@ -410,12 +469,24 @@ fn basic_auth(secret: &str) -> String {
     let mut encoded = String::new();
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
         encoded.push(ALPHABET[(n >> 18) as usize & 63] as char);
         encoded.push(ALPHABET[(n >> 12) as usize & 63] as char);
-        encoded.push(if chunk.len() > 1 { ALPHABET[(n >> 6) as usize & 63] as char } else { '=' });
-        encoded.push(if chunk.len() > 2 { ALPHABET[n as usize & 63] as char } else { '=' });
+        encoded.push(if chunk.len() > 1 {
+            ALPHABET[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        encoded.push(if chunk.len() > 2 {
+            ALPHABET[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     format!("Basic {encoded}")
 }
@@ -453,8 +524,14 @@ mod tests {
 
     #[test]
     fn jira_base_url_must_be_plain_https() {
-        assert_eq!(jira_base("https://acme.atlassian.net").unwrap(), "https://acme.atlassian.net");
-        assert_eq!(jira_base("https://acme.atlassian.net/").unwrap(), "https://acme.atlassian.net");
+        assert_eq!(
+            jira_base("https://acme.atlassian.net").unwrap(),
+            "https://acme.atlassian.net"
+        );
+        assert_eq!(
+            jira_base("https://acme.atlassian.net/").unwrap(),
+            "https://acme.atlassian.net"
+        );
         assert!(jira_base("http://acme.atlassian.net").is_err());
         assert!(jira_base("https://user:pass@acme.atlassian.net").is_err());
         assert!(jira_base("https://acme.atlassian.net/../secret").is_err());

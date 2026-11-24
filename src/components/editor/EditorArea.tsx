@@ -1,8 +1,15 @@
-import { Fragment } from "react";
-import { CodeEditor } from "@/components/editor/CodeEditor";
+import { Fragment, Suspense, lazy } from "react";
 import { WelcomeView } from "@/components/editor/WelcomeView";
 import { languageLabel } from "@/lib/languages";
 import { useAppStore } from "@/state/store";
+
+// CodeMirror and the language grammars are most of the bundle; they load with
+// the first file rather than with the shell.
+const CodeEditor = lazy(() =>
+  import("@/components/editor/CodeEditor").then((module) => ({
+    default: module.CodeEditor,
+  })),
+);
 
 export function EditorArea() {
   const tabs = useAppStore((state) => state.tabs);
@@ -33,7 +40,15 @@ export function EditorArea() {
         {dirty ? <span className="tab__dot" aria-label="Unsaved changes" /> : null}
         <span className="breadcrumb__lang">{languageLabel(activeTab.language)}</span>
       </div>
-      <CodeEditor tab={activeTab} settings={settings} />
+      <Suspense
+        fallback={
+          <div className="editor-loading" aria-busy="true">
+            Loading editor…
+          </div>
+        }
+      >
+        <CodeEditor tab={activeTab} settings={settings} />
+      </Suspense>
     </div>
   );
 }

@@ -105,6 +105,11 @@ export interface EditorSettings {
   tabSize: number;
   wordWrap: boolean;
   autosave: boolean;
+  vimMode: boolean;
+  minimap: boolean;
+  formatOnSave: boolean;
+  /** Show the outline (symbols) panel toggle in the sidebar. */
+  showOutline: boolean;
 }
 
 export interface TerminalSettings {

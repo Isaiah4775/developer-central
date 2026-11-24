@@ -97,7 +97,8 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<Vec<PathBuf>, String> {
     let mut created = Vec::new();
     if from.is_dir() {
         fs::create_dir_all(to).map_err(|e| format!("Cannot create {}: {e}", to.display()))?;
-        let entries = fs::read_dir(from).map_err(|e| format!("Cannot read {}: {e}", from.display()))?;
+        let entries =
+            fs::read_dir(from).map_err(|e| format!("Cannot read {}: {e}", from.display()))?;
         for entry in entries.flatten() {
             let source = entry.path();
             let target = to.join(entry.file_name());
@@ -114,7 +115,8 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<Vec<PathBuf>, String> {
         }
     } else if from.is_file() && !to.exists() {
         if let Some(parent) = to.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
         }
         fs::copy(from, to).map_err(|e| format!("Cannot copy {}: {e}", from.display()))?;
         created.push(to.to_path_buf());
@@ -148,12 +150,25 @@ mod macos {
             return None;
         }
         let value = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        if value.is_empty() { None } else { Some(value) }
+        if value.is_empty() {
+            None
+        } else {
+            Some(value)
+        }
     }
 
     fn keychain_set(service: &str, account: &str, secret: &str) -> bool {
         Command::new("security")
-            .args(["add-generic-password", "-U", "-a", account, "-s", service, "-w", secret])
+            .args([
+                "add-generic-password",
+                "-U",
+                "-a",
+                account,
+                "-s",
+                service,
+                "-w",
+                secret,
+            ])
             .output()
             .map(|out| out.status.success())
             .unwrap_or(false)
@@ -205,20 +220,26 @@ mod macos {
                 continue;
             };
             if !keychain_set(NEW_KEYCHAIN, &account, &secret) {
-                report.errors.push(format!("Could not move the {account} credential."));
+                report
+                    .errors
+                    .push(format!("Could not move the {account} credential."));
                 continue;
             }
             if keychain_get(NEW_KEYCHAIN, &account).is_some() {
                 keychain_delete(OLD_KEYCHAIN, &account);
                 report.keychain_moved.push(account);
             } else {
-                report.errors.push(format!("The {account} credential could not be read back."));
+                report
+                    .errors
+                    .push(format!("The {account} credential could not be read back."));
             }
         }
 
         let marker = format!("Migrated from {OLD_ID}.\n");
         if let Err(error) = fs::write(new_dir.join(MARKER), marker) {
-            report.errors.push(format!("Cannot write the migration marker: {error}"));
+            report
+                .errors
+                .push(format!("Cannot write the migration marker: {error}"));
         }
         report
     }
@@ -272,7 +293,10 @@ mod tests {
         fs::write(to.join("settings.json"), "{\"theme\":\"light\"}").unwrap();
         let again = copy_tree(&from, &to).unwrap();
         assert!(again.is_empty());
-        assert_eq!(fs::read_to_string(to.join("settings.json")).unwrap(), "{\"theme\":\"light\"}");
+        assert_eq!(
+            fs::read_to_string(to.join("settings.json")).unwrap(),
+            "{\"theme\":\"light\"}"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 }

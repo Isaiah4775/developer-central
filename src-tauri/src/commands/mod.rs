@@ -1,6 +1,7 @@
 pub mod ai;
 pub mod diagnostics;
 pub mod filesystem;
+pub mod format;
 pub mod git;
 pub mod integrations;
 pub mod plugins;

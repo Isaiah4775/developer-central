@@ -1,14 +1,10 @@
-import { useEffect } from "react";
-import { AiPanel } from "@/components/ai/AiPanel";
-import { ChatWorkspace } from "@/components/ai/ChatWorkspace";
+import { Suspense, lazy, useEffect } from "react";
 import { EditorArea } from "@/components/editor/EditorArea";
 import { EditorTabs } from "@/components/editor/EditorTabs";
 import { ActivityRail } from "@/components/layout/ActivityRail";
 import { StatusBar } from "@/components/layout/StatusBar";
 import { TitleBar } from "@/components/layout/TitleBar";
 import { BottomPanel } from "@/components/panel/BottomPanel";
-import { CommandPalette } from "@/components/palette/CommandPalette";
-import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { DialogHost } from "@/components/ui/DialogHost";
 import { SplitPane } from "@/components/ui/SplitPane";
@@ -19,6 +15,27 @@ import { useSessionPersistence } from "@/hooks/useSessionPersistence";
 import { useAiStore } from "@/state/aiStore";
 import { usePluginStore } from "@/state/pluginStore";
 import { useAppStore } from "@/state/store";
+
+/**
+ * Heavy surfaces are split out of the initial bundle so startup only pays for
+ * the editor shell; each loads on first use (see vite manualChunks).
+ */
+const AiPanel = lazy(() =>
+  import("@/components/ai/AiPanel").then((module) => ({ default: module.AiPanel })),
+);
+const ChatWorkspace = lazy(() =>
+  import("@/components/ai/ChatWorkspace").then((module) => ({ default: module.ChatWorkspace })),
+);
+const CommandPalette = lazy(() =>
+  import("@/components/palette/CommandPalette").then((module) => ({
+    default: module.CommandPalette,
+  })),
+);
+const SettingsDialog = lazy(() =>
+  import("@/components/settings/SettingsDialog").then((module) => ({
+    default: module.SettingsDialog,
+  })),
+);
 
 /** Editor column: open tabs, the editor, and the collapsible bottom panel. */
 function EditorColumn() {
@@ -62,6 +79,8 @@ export default function App() {
   const aiWidth = useAppStore((state) => state.aiWidth);
   const setAiWidth = useAppStore((state) => state.setAiWidth);
   const chatFullscreen = useAppStore((state) => state.chatFullscreen);
+  const paletteOpen = useAppStore((state) => state.paletteOpen);
+  const settingsOpen = useAppStore((state) => state.settingsOpen);
 
   useEffect(() => {
     void bootstrap();
@@ -102,28 +121,32 @@ export default function App() {
       <div className="workspace">
         <ActivityRail />
         <div className="workspace__main">
-          {chatFullscreen ? (
-            <ChatWorkspace />
-          ) : aiVisible ? (
-            <SplitPane
-              direction="row"
-              size={aiWidth}
-              min={320}
-              max={720}
-              sizeTarget="second"
-              onResize={setAiWidth}
-              label="Resize AI workspace"
-              first={shell}
-              second={<AiPanel />}
-            />
-          ) : (
-            shell
-          )}
+          <Suspense fallback={<div className="boot">Loading workspace…</div>}>
+            {chatFullscreen ? (
+              <ChatWorkspace />
+            ) : aiVisible ? (
+              <SplitPane
+                direction="row"
+                size={aiWidth}
+                min={320}
+                max={720}
+                sizeTarget="second"
+                onResize={setAiWidth}
+                label="Resize AI workspace"
+                first={shell}
+                second={<AiPanel />}
+              />
+            ) : (
+              shell
+            )}
+          </Suspense>
         </div>
       </div>
       <StatusBar />
-      <CommandPalette />
-      <SettingsDialog />
+      <Suspense fallback={null}>
+        {paletteOpen ? <CommandPalette /> : null}
+        {settingsOpen ? <SettingsDialog /> : null}
+      </Suspense>
       <DialogHost />
       <Toasts />
     </div>

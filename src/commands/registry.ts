@@ -1,6 +1,13 @@
 import { gotoLine, openSearchPanel } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
 import { getActiveEditorView } from "@/editor/bridge";
+import {
+  isValidIdentifier,
+  pickDefinition,
+  wordAt,
+  wordOccurrences,
+} from "@/lib/navigation";
+import * as backend from "@/services/backend";
 import { useAiStore } from "@/state/aiStore";
 import { promptDialog } from "@/state/dialogs";
 import { useAppStore } from "@/state/store";
@@ -27,6 +34,95 @@ export interface AppCommand {
 
 const hasProject = (state: AppStore): boolean => state.project !== null;
 const hasTab = (state: AppStore): boolean => state.activeTabId !== null;
+
+/** Identifier under the cursor, plus the line/column, in the active editor. */
+function symbolAtCursor(view: EditorView): { word: string; line: number; column: number } | null {
+  const head = view.state.selection.main.head;
+  const line = view.state.doc.lineAt(head);
+  const column = head - line.from + 1;
+  const word = wordAt(view.state.doc.toString(), line.number, column);
+  return word ? { word, line: line.number, column } : null;
+}
+
+/**
+ * Jump to the declaration of the identifier under the cursor. Uses project
+ * content search plus per-language declaration patterns rather than a language
+ * server, so it finds a declaration keyword on the hit line.
+ */
+export async function goToDefinition(): Promise<void> {
+  const store = useAppStore.getState();
+  const view = getActiveEditorView();
+  if (!view) {
+    store.toast("info", "Open a file to use this command");
+    return;
+  }
+  const tab = store.tabs.find((item) => item.id === store.activeTabId);
+  const symbol = symbolAtCursor(view);
+  if (!tab || !symbol) {
+    store.toast("info", "Put the cursor on a name first");
+    return;
+  }
+
+  try {
+    const hits = await backend.searchProject(symbol.word);
+    const definition = pickDefinition(
+      hits.filter((hit) => hit.text.includes(symbol.word)),
+      symbol.word,
+      tab.language,
+      tab.path,
+    );
+    if (!definition) {
+      store.toast("info", `No declaration of ${symbol.word} found in this project`);
+      return;
+    }
+    const column = definition.text.indexOf(symbol.word) + 1;
+    await store.openFileAt(definition.path, definition.line, column > 0 ? column : 1);
+  } catch (error) {
+    store.toast("error", backend.errorMessage(error));
+  }
+}
+
+/**
+ * Rename the identifier under the cursor throughout the open buffer. Scoped to
+ * the open file on purpose: a project-wide text rename without a language
+ * server would rewrite strings and comments in other files.
+ */
+async function renameSymbol(): Promise<void> {
+  const store = useAppStore.getState();
+  const view = getActiveEditorView();
+  if (!view) {
+    store.toast("info", "Open a file to use this command");
+    return;
+  }
+  const symbol = symbolAtCursor(view);
+  if (!symbol) {
+    store.toast("info", "Put the cursor on a name first");
+    return;
+  }
+
+  const text = view.state.doc.toString();
+  const spans = wordOccurrences(text, symbol.word);
+  const next = await promptDialog({
+    title: `Rename ${symbol.word}`,
+    message: `${spans.length} occurrence${spans.length === 1 ? "" : "s"} in this file will be renamed.`,
+    label: "New name",
+    initial: symbol.word,
+    confirmLabel: "Rename",
+  });
+  if (!next || next === symbol.word) return;
+  if (!isValidIdentifier(next)) {
+    store.toast("error", "That is not a valid identifier");
+    return;
+  }
+
+  view.dispatch({
+    changes: spans.map((span) => ({ from: span.from, to: span.to, insert: next })),
+    selection: { anchor: spans[0]?.from ?? view.state.selection.main.head },
+    scrollIntoView: true,
+  });
+  view.focus();
+  store.toast("success", `Renamed ${spans.length} occurrence${spans.length === 1 ? "" : "s"}`);
+}
 
 function withEditor(action: (view: EditorView) => void): void {
   const view = getActiveEditorView();
@@ -327,6 +423,87 @@ export const COMMANDS: AppCommand[] = [
     shortcut: "Mod+G",
     when: hasTab,
     run: () => withEditor((view) => gotoLine(view)),
+  },
+  {
+    id: "editor.gotoSymbol",
+    title: "Go to symbol in file…",
+    category: "Editor",
+    hint: "Jump to a function, class, type or heading in the active file",
+    shortcut: "Mod+Shift+O",
+    when: hasTab,
+    run: () => useAppStore.getState().openPalette("symbols"),
+  },
+  {
+    id: "editor.definition",
+    title: "Go to definition",
+    category: "Editor",
+    hint: "Find the declaration of the name under the cursor (project search)",
+    shortcut: "F12",
+    when: hasTab,
+    run: () => void goToDefinition(),
+  },
+  {
+    id: "editor.rename",
+    title: "Rename symbol in file…",
+    category: "Editor",
+    hint: "Rename every whole-word occurrence in the open file",
+    shortcut: "F2",
+    when: hasTab,
+    run: () => void renameSymbol(),
+  },
+  {
+    id: "editor.format",
+    title: "Format document",
+    category: "Editor",
+    hint: "Run the project's formatter (prettier, rustfmt, black, gofmt, shfmt)",
+    shortcut: "Mod+Alt+L",
+    when: hasTab,
+    run: () => void useAppStore.getState().formatTab(),
+  },
+  {
+    id: "editor.toggleVim",
+    title: "Toggle Vim keybindings",
+    category: "Editor",
+    run: () => {
+      const state = useAppStore.getState();
+      state.updateSettings((current) => ({
+        ...current,
+        editor: { ...current.editor, vimMode: !current.editor.vimMode },
+      }));
+      state.toast(
+        "info",
+        `Vim bindings ${state.settings.editor.vimMode ? "off" : "on"}`,
+      );
+    },
+  },
+  {
+    id: "editor.toggleMinimap",
+    title: "Toggle minimap",
+    category: "Editor",
+    run: () => {
+      const state = useAppStore.getState();
+      state.updateSettings((current) => ({
+        ...current,
+        editor: { ...current.editor, minimap: !current.editor.minimap },
+      }));
+    },
+  },
+  {
+    id: "view.outline",
+    title: "Toggle outline panel",
+    category: "View",
+    // Not Mod+Shift+U: CodeMirror binds that to redoSelection on macOS.
+    shortcut: "Mod+Alt+O",
+    run: () => {
+      const state = useAppStore.getState();
+      const enabling = !state.settings.editor.showOutline;
+      if (!state.sidebarVisible) state.toggleSidebar();
+      if (enabling) state.setSidebarView("outline");
+      state.updateSettings((current) => ({
+        ...current,
+        editor: { ...current.editor, showOutline: enabling },
+      }));
+    },
   },
   {
     id: "theme.toggle",

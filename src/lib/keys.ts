@@ -79,6 +79,14 @@ export function matchesEvent(event: KeyboardEvent, spec: string): boolean {
   return pressed === key;
 }
 
+/**
+ * Function keys (F1–F12) are commands everywhere, including inside the editor,
+ * where the contenteditable counts as a typing target.
+ */
+export function isFunctionKeySpec(spec: string): boolean {
+  return /^F\d{1,2}$/.test(spec);
+}
+
 /** True when the user is typing into a field where plain-letter shortcuts must not fire. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;

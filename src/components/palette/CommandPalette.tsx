@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { COMMANDS } from "@/commands/registry";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { formatShortcut } from "@/lib/keys";
+import { revealSymbol } from "@/components/explorer/OutlinePanel";
 import { searchFiles } from "@/services/backend";
+import { extractSymbols, filterSymbols } from "@/lib/symbols";
 import { useAppStore } from "@/state/store";
 import { usePluginStore } from "@/state/pluginStore";
 import type { SearchHit } from "@/types";
@@ -109,16 +111,32 @@ export function CommandPalette() {
     };
   }, [open, mode, query, project]);
 
+  const symbolItems = useMemo<PaletteItem[]>(() => {
+    if (mode !== "symbols") return [];
+    const app = useAppStore.getState();
+    const tab = app.tabs.find((item) => item.id === app.activeTabId);
+    if (!tab) return [];
+    return filterSymbols(extractSymbols(tab.language, tab.content), query).map((symbol) => ({
+      key: `${symbol.kind}-${symbol.name}-${symbol.line}`,
+      title: symbol.name,
+      meta: `${symbol.kind} · line ${symbol.line}`,
+      icon: "file-code" as IconName,
+      run: () => revealSymbol(symbol),
+    }));
+  }, [mode, query]);
+
   const items: PaletteItem[] =
     mode === "commands"
       ? buildCommands(query)
-      : fileHits.map((hit) => ({
-          key: hit.path,
-          title: hit.name,
-          meta: hit.dir || "project root",
-          icon: "file",
-          run: () => void openFile(hit.path),
-        }));
+      : mode === "files"
+        ? fileHits.map((hit) => ({
+            key: hit.path,
+            title: hit.name,
+            meta: hit.dir || "project root",
+            icon: "file",
+            run: () => void openFile(hit.path),
+          }))
+        : symbolItems;
 
   const index = Math.min(activeIndex, Math.max(items.length - 1, 0));
 
@@ -156,20 +174,39 @@ export function CommandPalette() {
         className="palette"
         role="dialog"
         aria-modal="true"
-        aria-label={mode === "commands" ? "Command palette" : "Go to file"}
+        aria-label={
+          mode === "commands"
+            ? "Command palette"
+            : mode === "files"
+              ? "Go to file"
+              : "Go to symbol"
+        }
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="palette__input-row">
-          <Icon name={mode === "commands" ? "terminal" : "search"} size={16} />
+          <Icon
+            name={mode === "commands" ? "terminal" : mode === "files" ? "search" : "file-code"}
+            size={16}
+          />
           <input
             className="palette__input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
             placeholder={
-              mode === "commands" ? "Type a command…" : "Search files by name…"
+              mode === "commands"
+                ? "Type a command…"
+                : mode === "files"
+                  ? "Search files by name…"
+                  : "Go to symbol in the active file…"
             }
-            aria-label={mode === "commands" ? "Search commands" : "Search files"}
+            aria-label={
+              mode === "commands"
+                ? "Search commands"
+                : mode === "files"
+                  ? "Search files"
+                  : "Search symbols"
+            }
             autoFocus
             spellCheck={false}
           />
@@ -187,7 +224,9 @@ export function CommandPalette() {
                       ? "Searching…"
                       : "No files match your search."
                     : "Type to search files in this project."
-                : "No commands match your search."}
+                : mode === "symbols"
+                  ? "No symbols match in this file."
+                  : "No commands match your search."}
             </p>
           ) : null}
 
@@ -212,7 +251,9 @@ export function CommandPalette() {
         </div>
 
         <div className="palette__footer">
-          <span>{mode === "commands" ? "Commands" : "Files"}</span>
+          <span>
+            {mode === "commands" ? "Commands" : mode === "files" ? "Files" : "Symbols"}
+          </span>
           <span>↑↓ navigate · ↩ run · esc close</span>
         </div>
       </div>

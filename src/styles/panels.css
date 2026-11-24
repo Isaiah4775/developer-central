@@ -1,0 +1,349 @@
+/* ------------------------------ bottom panel ---------------------------- */
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-panel);
+}
+
+.panel__bar {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+.panel__tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+}
+
+.panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.panel-tab:hover {
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+}
+
+.panel-tab--active {
+  color: var(--text-primary);
+  background: var(--bg-active);
+}
+
+.panel-tab__count {
+  font-size: 10px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.panel__actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.panel__content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ------------------------------- terminal ------------------------------- */
+.terminal {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--editor-bg);
+}
+
+.terminal__output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px 4px;
+  font-family: var(--font-mono);
+  font-size: var(--terminal-font-size, 12px);
+  line-height: 1.6;
+}
+
+.terminal-line {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.terminal-line--command {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.terminal-line--stdout {
+  color: var(--text-secondary);
+}
+
+.terminal-line--stderr {
+  color: var(--danger);
+}
+
+.terminal-line--meta {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.terminal-line--notice {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.terminal__input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 11px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: var(--terminal-font-size, 12px);
+  flex-shrink: 0;
+}
+
+.terminal__prompt {
+  color: var(--accent);
+  white-space: nowrap;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.terminal__input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--text-primary);
+  caret-color: var(--accent);
+}
+
+.terminal__input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+/* -------------------------------- output -------------------------------- */
+.output-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.panel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-toolbar__title {
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.problem-list {
+  display: grid;
+  gap: 1px;
+}
+
+.problem {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) max-content;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.problem:hover {
+  background: var(--surface-hover);
+}
+
+.problem__severity {
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.problem--error .problem__severity {
+  color: var(--danger);
+}
+
+.problem--warning .problem__severity {
+  color: var(--warning);
+}
+
+.problem--info .problem__severity {
+  color: var(--accent);
+}
+
+.problem__message,
+.problem__location {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.git-success {
+  margin: 8px 12px;
+  color: var(--success);
+  font-size: 12px;
+}
+
+.github-list__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.github-list__actions {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.problem__location {
+  color: var(--text-muted);
+  font: 11px var(--font-mono);
+}
+
+.output-row {
+  display: flex;
+  gap: 10px;
+  padding: 2px 14px;
+  line-height: 1.65;
+}
+
+.output-row:hover {
+  background: var(--bg-hover);
+}
+
+.output-row__time {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.output-row__level {
+  flex-shrink: 0;
+  width: 44px;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  padding-top: 1px;
+}
+
+.output-row__level--info {
+  color: var(--accent);
+}
+.output-row__level--warn {
+  color: var(--warning);
+}
+.output-row__level--error {
+  color: var(--danger);
+}
+
+.output-row__message {
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+/* ------------------------------ status bar ------------------------------ */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--status-height);
+  padding: 0 10px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.status-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.status-item:hover {
+  background: var(--bg-hover);
+}
+
+.status-item--accent {
+  color: var(--accent);
+}
+
+.status-item__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.status-item__dot--dirty {
+  background: var(--warning);
+}

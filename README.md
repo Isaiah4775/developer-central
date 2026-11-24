@@ -1,67 +1,208 @@
 # Developer Central
 
-Developer Central is a desktop workspace that keeps project files, source control, terminal work, AI assistance, integrations, and Docker in one interface.
+Developer Central is a local-first desktop workspace for developers, built with
+Tauri, Rust, React, TypeScript, and CodeMirror.
 
+Open a project folder to edit files, use a native terminal, review Git changes,
+work with GitHub, run a coding agent, inspect Docker, and monitor the project from
+one interface.
 
-## What you can do
+## Features
 
-- **Work in a project.** Open a folder, browse files, create, rename, and delete entries, and manage multiple editor tabs. The app restores recent projects, tabs, and window layout.
-- **Edit with confidence.** Get syntax highlighting, search, save-all, and protection against overwriting a file that changed on disk.
-- **Use the shell.** Run commands in a native terminal with project-relative paths, command history, stdin support, and process control.
-- **Track source control.** Inspect status and diffs, stage changes, create commits and branches, switch branches, sync with remotes, manage conflicts and stashes, and merge or rebase.
-- **Use GitHub from the workspace.** View pull requests and issues, create entries, add comments, approve pull requests, and merge through an authenticated GitHub CLI.
-- **Work with Docker.** Check the Docker engine and inspect or manage containers from the Tools panel.
-- **Talk to an AI coding agent.** Stream chat, switch providers, include project context, review proposed file edits, and track token use and cost.
-- **Connect external services.** Bring in Figma, Linear, Jira, Notion, and Slack; view supported data and send Slack messages with confirmation.
-- **Extend commands.** Add data-only JSON plugin manifests that provide text-insertion commands. Plugins cannot execute code.
-- **See project health at a glance.** The dashboard summarizes project files, Git state, detected toolchains, Docker status, open tabs, and AI usage.
+- **Project workspace:** file explorer, recent projects, keyboard navigation, tabs,
+  unsaved-change protection, save-all, disk conflict detection, and session restore.
+- **Editor:** highlighting for 30+ languages, tabs with undo history per file,
+  autocomplete, bracket/tag closing, multi-cursor, folding, search/replace,
+  problems squiggles from your project's typecheck, outline panel, go to
+  symbol/definition, rename in file, hover diagnostics, minimap, optional Vim
+  keybindings, and format document / format on save.
+- **Terminal:** native shell execution with project-relative working directories,
+  command history, shell syntax, stdin, and process control.
+- **AI:** streaming chat, multiple providers, usage and cost tracking, file/project
+  context, approval-gated edits, and a bounded coding agent.
+- **Git:** status, diffs, staging, commits, branches, sync, merge/rebase operations,
+  conflicts, and stashes.
+- **GitHub:** list and create issues and pull requests, add comments, approve pull
+  requests, and merge them through `gh` CLI.
+- **Tools:** launch the project in VS Code, Cursor, or Zed; manage Docker containers;
+  and detect project toolchains.
+- **Integrations:** Figma, Linear, Jira, Notion, and Slack.
+- **Plugins:** validated JSON manifests that add text-insertion commands. Plugins
+  cannot execute code.
+- **Dashboard:** project, Git, environment, Docker, and AI usage at a glance.
 
 ## AI providers
 
-Configure OpenAI, Anthropic, Google, DeepSeek, OpenRouter, or an OpenAI-compatible endpoint such as a local Ollama server. Multiple providers can be saved, but only enabled providers can be selected.
+Configure OpenAI, Anthropic, Google, DeepSeek, OpenRouter, or an OpenAI-compatible
+endpoint such as a local Ollama server. Multiple providers can be saved, but only
+enabled providers can be selected.
 
-The coding agent exposes strictly validated project tools: read, search, list, edit, delete, run commands, run tests, run a build, and inspect failures. File and delete operations remain project-relative, and potentially destructive actions require approval.
+The coding agent exposes strictly validated project tools: read, search, list,
+edit, delete, run commands, run tests, run a build, and inspect failures. File and
+delete operations remain project-relative, and potentially destructive actions
+require approval.
 
 ## Getting started
 
-### Requirements
+Requirements:
 
 - Node.js 20 or newer
 - Rust 1.77 or newer
-- Platform dependencies required by Tauri 2
+- Platform packages required by Tauri
 
-Linux packages for the release workflow include WebKitGTK 4.1, AppIndicator, librsvg, and GLib development files.
+Linux packages for the release workflow include WebKitGTK 4.1, AppIndicator,
+librsvg, and GLib development files.
 
-### Run in development
+Install dependencies and start the desktop app:
 
 ```bash
 npm install
 npm run tauri dev
 ```
 
-`npm run dev` starts the browser preview only. File access, Git, Docker, the terminal, credentials, and integrations require the desktop runtime.
+The browser preview (`npm run dev`) provides the interface only. Files, Git,
+Docker, the terminal, credentials, and other native features require Tauri.
 
-### Create a desktop build
+Build the desktop bundle:
 
 ```bash
 npm run tauri build
 ```
 
-The build uses the current platform's Tauri configuration and outputs installers or bundles in `src-tauri/target/release/bundle/`.
+The build uses the current platform's Tauri configuration and outputs installers or
+bundles in `src-tauri/target/release/bundle/`.
+
+## Development checks
+
+```bash
+npm run typecheck
+npm test
+npm run build
+
+cd src-tauri
+cargo fmt -- --check
+cargo test --lib
+cargo clippy --all-targets -- -D warnings
+cargo check
+```
+
+GitHub Actions runs frontend typecheck/tests/build, Rust formatting, tests and
+Clippy (warnings-as-errors), and package smoke tests on macOS, Linux, and
+Windows. Tag releases with `v*.*.*` to build macOS, Linux, and Windows bundles.
+See `CONTRIBUTING.md`.
+
+## Architecture
+
+```text
+src/
+  components/       React UI
+  commands/         command palette registry
+  lib/              language detection, diffing, AI helpers, tests
+  services/         the frontend's Tauri/backend boundary
+  state/            Zustand application stores
+
+src-tauri/src/
+  ai/               provider streaming and cancellation
+  commands/         Tauri command modules
+  services/         Git, GitHub, shell, diagnostics, secrets, and integrations
+  migrate.rs        previous-identifier migration
+  state.rs          project and terminal process state
+  window_state.rs   window geometry persistence
+```
+
+The frontend never calls `invoke` directly: `src/services/backend.ts` is the sole
+backend boundary. The open project root is maintained in Rust, and file operations
+must remain inside that sandbox.
+
+## Security
+
+- Project file operations are canonicalized and checked against the open project root.
+- Terminal commands run through the configured shell with the app's OS permissions.
+- Destructive terminal commands require approval.
+- AI API keys and integration tokens are stored in the OS keychain. A `0600`
+  fallback file is used only when the keychain is unavailable.
+- GitHub operations use the authenticated `gh` CLI; Developer Central does not store
+  a GitHub token.
+- Plugin manifests are data-only and cannot execute code.
+
+## Persistence
+
+On macOS, settings, plugins, recent projects, window state, and credentials are stored
+under `~/Library/Application Support/com.developercentral/`. Open tabs and UI layout
+are stored in local storage and revalidated against the Rust project sandbox.
+
+The app previously used `com.devcommand.center`. On first launch, `migrate.rs`
+copies support data, WebKit storage, and keychain entries to the new identifiers
+without overwriting existing data.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `⌘K` / `Ctrl+K` | Command palette |
+| `⌘P` / `Ctrl+P` | Quick open |
+| `⌘S` | Save |
+| `⌘N` | New file |
+| `⌘W` | Close editor |
+| ``⌘` `` / `Ctrl+\`` | Toggle terminal |
+| `⌘B` / `Ctrl+B` | Toggle sidebar |
+| `⌘,` / `Ctrl+,` | Settings |
+| `⌘Q` / `Ctrl+Q` | Quit |
+
+## Known limitations
+
+- **Editor:** highlighting for 30+ languages (JS/TS, JSON, HTML, CSS,
+  Markdown, Python, Rust, YAML, TOML, C/C++, Java, C#, Kotlin, Scala, Groovy,
+  Go, Ruby, SQL, Swift, Lua, Perl, Haskell, Erlang, Dart, CMake, Dockerfile,
+  Makefile, diff, CSV), detected from the extension, known filenames and
+  shebangs.
+
+  There is **no language server**, so
+  - completion offers the language's keywords plus words already in the file —
+    it is not type-aware and will not suggest members of an object;
+  - *Go to definition* is project content search plus per-language declaration
+    patterns (it finds a declaration line, not a resolved symbol);
+  - *Rename symbol* renames whole-word occurrences **in the open file only**,
+    by design: a project-wide text rename without a parser would rewrite
+    strings and comments in other files;
+  - *Hover* shows the closest diagnostic and, failing that, whether the
+    identifier is declared on that line and how often it occurs.
+
+  Diagnostics (Problems) and the editor's lint squiggles/gutter/`F8` run the
+  project's configured typecheck/lint/compiler command on demand and after
+  saves. *Format document* / *Format on save* shell out to `prettier`,
+  `rustfmt`, `black`, `gofmt` or `shfmt` and fail loudly when one is missing.
+- **Editor, structural gaps:** no split view, no debugger, no git gutter/
+  blame, no sticky scroll, no snippets, and no semantic refactors. Vim
+  keybindings, the minimap, the outline panel and format-on-save are opt-in
+  editor settings (Settings → Editor).
+- **Terminal:** commands run as one-shot shell spawns (not a PTY), with a
+  120 s timeout (`DCC_COMMAND_TIMEOUT_SECS`, clamped to 5–3600 s) and no
+  streamed output. Interactive programs that need a TTY will not work well.
+- **AI context:** project context uses keyword (lexical) ranking against your
+  prompt, not embedding/codebase-index search, and is capped at 48,000 chars.
+  Provider prices/costs are manually configured and should be kept current.
+- **Integrations:** Figma validates the token and links the file browser only
+  (the Figma API cannot enumerate your files). Git/GitHub shell out to
+  `git`/`gh` rather than using libgit2 or the REST API.
+- **Updates/signing:** bundles are unsigned; the in-app updater pulls the
+  source repo and rebuilds. See `SECURITY.md` to configure signed releases.
 
 ## GitHub setup
 
-Install the GitHub CLI and authenticate the account that owns or contributes to the project:
+Install the GitHub CLI and authenticate the account that owns or contributes to
+the project:
 
 ```bash
 gh auth login
 ```
 
-Developer Central does not store a GitHub token. GitHub operations run through `gh` and use the active CLI account.
+Developer Central does not store a GitHub token; GitHub operations run through
+`gh` and use the active CLI account.
 
 ## Integration setup
 
-Open **Settings → Integrations** and add the token or credential for a service:
+Add the token or credential for a service in **Settings → Integrations**:
 
 | Service | Credential |
 | --- | --- |
@@ -72,6 +213,9 @@ Open **Settings → Integrations** and add the token or credential for a service
 | Slack | User token with `channels:read` and `chat:write` |
 
 Slack channel messages are sent only after confirmation.
+
+Editor launching requires the `code`, `cursor`, or `zed` command-line launcher to be
+on `PATH`.
 
 ## Plugins
 
@@ -100,65 +244,3 @@ Restart the app after adding or changing a manifest.
   ]
 }
 ```
-
-## Development checks
-
-```bash
-npm run typecheck
-npm test
-npm run build
-
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-cargo test --manifest-path src-tauri/Cargo.toml --lib
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets
-cargo check --manifest-path src-tauri/Cargo.toml
-```
-
-GitHub Actions runs frontend tests and builds, Rust tests and Clippy, and a Linux package smoke test. Pushing a `v*.*.*` tag publishes release drafts for macOS, Linux, and Windows.
-
-## Architecture
-
-```text
-src/
-  components/       React interface
-  commands/         command palette registry
-  lib/              AI, language, diff, and session helpers
-  services/         frontend boundary for Tauri commands
-  state/            Zustand application stores
-
-src-tauri/src/
-  ai/               provider streaming and cancellation
-  commands/         Tauri command modules
-  services/         Git, GitHub, shell, diagnostics, secrets, and integrations
-  migrate.rs        previous-identifier migration
-  state.rs          project and terminal process state
-  window_state.rs   window geometry persistence
-```
-
-The frontend uses `src/services/backend.ts` as its single Tauri boundary. Rust maintains the open project root and restricts file operations to it.
-
-## Security and persistence
-
-- File paths are resolved and checked against the open project root before reading or writing.
-- Saves detect external modification and prevent the editor from overwriting a changed file.
-- Terminal commands use the configured shell and app process permissions. Risky commands require approval.
-- AI keys and integration tokens use the OS keychain. If unavailable, the app uses a `0600` fallback file.
-- GitHub credentials remain managed by `gh`; Developer Central does not store a GitHub token.
-- Plugin manifests are treated as data and cannot execute code.
-- Settings, plugins, recent projects, window state, and credentials are stored in the platform app-support directory. Tabs and UI layout use local storage and are validated against the project root when restored.
-
-The app previously used the identifier `com.devcommand.center`. On first launch, migration copies compatible support data, WebKit storage, and keychain entries to `com.developercentral` without overwriting existing data.
-
-## Keyboard shortcuts
-
-| Shortcut | Action |
-| --- | --- |
-| `⌘K` / `Ctrl+K` | Command palette |
-| `⌘P` / `Ctrl+P` | Quick open |
-| `⌘S` / `Ctrl+S` | Save |
-| `⌘N` / `Ctrl+N` | New file |
-| `⌘W` / `Ctrl+W` | Close editor tab |
-| ``⌘` `` / `Ctrl+\`` | Toggle terminal |
-| `⌘B` / `Ctrl+B` | Toggle sidebar |
-| `⌘,` / `Ctrl+,` | Open settings |
-| `⌘Q` / `Ctrl+Q` | Quit |

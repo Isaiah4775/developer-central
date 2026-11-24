@@ -530,8 +530,14 @@ mod tests {
         assert_eq!(delta.usage.unwrap().output_tokens, 4);
     }
 
-    fn body(chunks: Vec<&'static str>) -> impl futures_util::Stream<Item = Result<bytes::Bytes, String>> {
-        futures_util::stream::iter(chunks.into_iter().map(|chunk| Ok(bytes::Bytes::from(chunk.to_string()))))
+    fn body(
+        chunks: Vec<&'static str>,
+    ) -> impl futures_util::Stream<Item = Result<bytes::Bytes, String>> {
+        futures_util::stream::iter(
+            chunks
+                .into_iter()
+                .map(|chunk| Ok(bytes::Bytes::from(chunk.to_string()))),
+        )
     }
 
     #[tokio::test]
@@ -569,7 +575,9 @@ mod tests {
         let mut finished = 0;
         consume_stream(
             ProviderKind::OpenAi,
-            body(vec!["data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\n"]),
+            body(vec![
+                "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\n",
+            ]),
             token,
             &mut |event, _| {
                 if event == StreamEvent::Finished {

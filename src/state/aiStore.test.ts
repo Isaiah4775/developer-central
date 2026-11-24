@@ -63,7 +63,16 @@ function makeSettings(patch: Partial<Settings["ai"]> = {}): Settings {
     theme: "dark",
     accent: "indigo",
     confirmDestructive: true,
-    editor: { fontSize: 13, tabSize: 2, wordWrap: false, autosave: false },
+    editor: {
+      fontSize: 13,
+      tabSize: 2,
+      wordWrap: false,
+      autosave: false,
+      vimMode: false,
+      minimap: true,
+      formatOnSave: false,
+      showOutline: true,
+    },
     terminal: { fontSize: 12, shell: "zsh" },
     ai: {
       enabled: true,

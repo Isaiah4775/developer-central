@@ -3,6 +3,7 @@ import App from "@/App";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { applyStoredTheme } from "@/state/store";
 import "@/styles/global.css";
+import "@/styles/editor-extra.css";
 
 // Apply the saved theme before the first paint so light mode never flashes dark.
 applyStoredTheme();

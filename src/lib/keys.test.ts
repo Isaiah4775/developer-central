@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatShortcut, isMac, matchesEvent, modLabel } from "@/lib/keys";
+import { formatShortcut, isFunctionKeySpec, isMac, matchesEvent, modLabel } from "@/lib/keys";
 
 interface KeyInit {
   key: string;
@@ -68,6 +68,16 @@ describe("matchesEvent", () => {
   it("matches named keys and punctuation", () => {
     expect(matchesEvent(keyEvent({ key: "Enter" }), "Enter")).toBe(true);
     expect(matchesEvent(keyEvent({ key: "`", ...MOD }), "Mod+`")).toBe(true);
+  });
+});
+
+describe("isFunctionKeySpec", () => {
+  it("recognises function keys only", () => {
+    expect(isFunctionKeySpec("F2")).toBe(true);
+    expect(isFunctionKeySpec("F12")).toBe(true);
+    expect(isFunctionKeySpec("Mod+F2")).toBe(false);
+    expect(isFunctionKeySpec("Enter")).toBe(false);
+    expect(isFunctionKeySpec("f2")).toBe(false);
   });
 });
 

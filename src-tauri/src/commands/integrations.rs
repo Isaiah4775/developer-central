@@ -7,7 +7,9 @@ use crate::services::integrations;
 use tauri::AppHandle;
 
 fn jira_base(app: &AppHandle) -> String {
-    crate::commands::settings::load(app).integrations.jira_base_url
+    crate::commands::settings::load(app)
+        .integrations
+        .jira_base_url
 }
 
 #[tauri::command]
@@ -27,10 +29,6 @@ pub async fn integration_items(
 }
 
 #[tauri::command]
-pub async fn slack_post_message(
-    app: AppHandle,
-    channel: String,
-    message: String,
-) -> CmdResult<()> {
+pub async fn slack_post_message(app: AppHandle, channel: String, message: String) -> CmdResult<()> {
     integrations::slack_post(&app, &channel, &message).await
 }

@@ -4,7 +4,7 @@ import { defaultProviders } from "@/lib/ai/providers";
 import { detectLanguage } from "@/lib/languages";
 import { loadSession } from "@/lib/session";
 import { applyOpenedTab } from "@/lib/editorTabs";
-import { clearEditorMemory, editorStateCache } from "@/editor/bridge";
+import { applyDocumentText, clearEditorMemory, editorStateCache } from "@/editor/bridge";
 import { confirmDialog, promptDialog } from "@/state/dialogs";
 import type {
   AccentName,
@@ -41,7 +41,7 @@ function tabFromFile(file: TextFile): EditorTab {
     id: file.path,
     path: file.path,
     title: file.path.split("/").pop() ?? file.path,
-    language: detectLanguage(file.path),
+    language: detectLanguage(file.path, file.content),
     content: file.content,
     savedContent: file.content,
     modified: file.modified,
@@ -60,6 +60,10 @@ export const DEFAULT_SETTINGS: Settings = {
     tabSize: 2,
     wordWrap: false,
     autosave: false,
+    vimMode: false,
+    minimap: true,
+    formatOnSave: false,
+    showOutline: true,
   },
   terminal: { fontSize: 12, shell: "zsh" },
   ai: {
@@ -176,7 +180,10 @@ export interface AppStore {
   settingsOpen: boolean;
 
   paletteOpen: boolean;
-  paletteMode: "commands" | "files";
+  paletteMode: "commands" | "files" | "symbols";
+  /** Sidebar tab: project tree or the active file's symbol outline. */
+  sidebarView: "explorer" | "outline";
+  setSidebarView: (view: "explorer" | "outline") => void;
 
   terminalLines: TerminalLine[];
   terminalHistory: string[];
@@ -196,6 +203,11 @@ export interface AppStore {
   refreshGit: () => Promise<void>;
   toggleDirectory: (path: string) => Promise<void>;
   openFile: (path: string) => Promise<void>;
+  /** Open a file and place the cursor on a 1-based line/column. */
+  openFileAt: (path: string, line: number, column?: number) => Promise<void>;
+  /** Filled by openFileAt; the editor consumes it once. */
+  revealRequest: { path: string; line: number; column: number; nonce: number } | null;
+  clearRevealRequest: () => void;
   createFile: (parent: string | null, name: string) => Promise<void>;
   createDirectory: (parent: string | null, name: string) => Promise<void>;
   renamePath: (path: string) => Promise<void>;
@@ -209,6 +221,11 @@ export interface AppStore {
   saveTab: (id?: string) => Promise<void>;
   reloadTab: (id?: string) => Promise<void>;
   saveAll: () => Promise<void>;
+  /**
+   * Format the active (or given) file with the project's formatter. `announce`
+   * is false for format-on-save, which must not toast on every autosave.
+   */
+  formatTab: (id?: string, options?: { announce?: boolean }) => Promise<boolean>;
 
   updateSettings: (mutate: (current: Settings) => Settings) => void;
   setSettingsOpen: (open: boolean) => void;
@@ -224,7 +241,7 @@ export interface AppStore {
   togglePanel: () => void;
   setPanelHeight: (height: number) => void;
 
-  openPalette: (mode?: "commands" | "files") => void;
+  openPalette: (mode?: "commands" | "files" | "symbols") => void;
   closePalette: () => void;
 
   runTerminal: (
@@ -276,6 +293,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   paletteOpen: false,
   paletteMode: "commands",
+  sidebarView: "explorer",
+  revealRequest: null,
 
   terminalLines: [
     {
@@ -534,6 +553,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
+  async openFileAt(path, line, column) {
+    await get().openFile(path);
+    const tab = get().tabs.find((item) => item.path === path);
+    if (!tab) return;
+    set({
+      revealRequest: {
+        path,
+        line: Math.max(1, line),
+        column: Math.max(1, column ?? 1),
+        nonce: (get().revealRequest?.nonce ?? 0) + 1,
+      },
+    });
+  },
+
+  clearRevealRequest() {
+    set({ revealRequest: null });
+  },
+
+  setSidebarView(view) {
+    set({ sidebarView: view });
+  },
+
   async createFile(parent, name) {
     try {
       const entry = await backend.createFile(parent, name);
@@ -706,11 +747,59 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }));
   },
 
+  async formatTab(id, options) {
+    const announce = options?.announce ?? true;
+    const target = id ?? get().activeTabId;
+    if (!target) return false;
+    const tab = get().tabs.find((item) => item.id === target);
+    if (!tab) return false;
+    if (!backend.isDesktop) {
+      if (announce) get().toast("error", "Formatting needs the desktop app");
+      return false;
+    }
+
+    try {
+      const formatted = await backend.formatFile(tab.path, tab.content, tab.language);
+      if (!formatted || formatted === tab.content) {
+        if (announce) get().toast("info", "Already formatted");
+        return true;
+      }
+      if (tab.id === get().activeTabId && applyDocumentText(formatted)) {
+        // The editor dispatch flows back through updateTabContent.
+        if (announce) get().pushOutput("info", `Formatted ${tab.path}`);
+        return true;
+      }
+      // Not the visible tab: swap the buffer and let the editor rebuild it.
+      set((state) => ({
+        tabs: state.tabs.map((item) =>
+          item.id === tab.id
+            ? { ...item, content: formatted, reloadToken: item.reloadToken + 1 }
+            : item,
+        ),
+      }));
+      if (announce) get().pushOutput("info", `Formatted ${tab.path}`);
+      return true;
+    } catch (error) {
+      const message = backend.errorMessage(error);
+      // Format-on-save runs on every save; one Output line, not a toast storm.
+      if (announce) get().toast("error", message);
+      else get().pushOutput("warn", `Format on save skipped: ${message}`);
+      return false;
+    }
+  },
+
   async saveTab(id) {
     const target = id ?? get().activeTabId;
     if (!target) return;
-    const tab = get().tabs.find((item) => item.id === target);
+    let tab = get().tabs.find((item) => item.id === target);
     if (!tab) return;
+
+    // Format on save runs before the write so the file on disk is formatted.
+    if (get().settings.editor.formatOnSave && tab.content !== tab.savedContent) {
+      await get().formatTab(tab.id, { announce: false });
+      tab = get().tabs.find((item) => item.id === target) ?? tab;
+    }
+
     if (tab.content === tab.savedContent) {
       get().toast("info", `${tab.title} is already saved`);
       return;
@@ -775,7 +864,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
                 ...item,
                 content: file.content,
                 savedContent: file.content,
-                language: detectLanguage(file.path),
+                language: detectLanguage(file.path, file.content),
                 modified: file.modified,
                 reloadToken: item.reloadToken + 1,
               }

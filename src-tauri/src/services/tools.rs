@@ -34,7 +34,9 @@ fn run(program: &str, args: &[&str], root: Option<&Path>) -> Result<String, Stri
 
 /// Whether a program exists on the PATH, found by actually spawning `--version`.
 fn version_of(program: &str, args: &[&str]) -> Option<String> {
-    run(program, args, None).ok().and_then(|out| out.lines().next().map(str::to_string))
+    run(program, args, None)
+        .ok()
+        .and_then(|out| out.lines().next().map(str::to_string))
 }
 
 /* ----------------------------- editors (S6) ---------------------------- */
@@ -127,7 +129,8 @@ pub fn docker_status() -> DockerStatus {
             _ => DockerStatus {
                 installed: true,
                 running: false,
-                message: "Docker is installed but the engine is not running. Start Docker Desktop.".into(),
+                message: "Docker is installed but the engine is not running. Start Docker Desktop."
+                    .into(),
             },
         },
     }
@@ -172,7 +175,9 @@ pub fn docker_container_action(id: &str, action: &str) -> Result<String, String>
     };
     let valid = !id.is_empty()
         && !id.starts_with('-')
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.');
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.');
     if !valid {
         return Err("That is not a valid container id".into());
     }

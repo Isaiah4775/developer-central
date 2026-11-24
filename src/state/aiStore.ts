@@ -374,7 +374,12 @@ export const useAiStore = create<AiChatState>((set, get) => ({
 
     const app = useAppStore.getState();
     const activeTab = app.tabs.find((item) => item.id === app.activeTabId) ?? null;
-    const built = assembleContext(get().context, app.tabs, activeTab, get().projectFiles);
+    const built = assembleContext(
+      { ...get().context, query: content },
+      app.tabs,
+      activeTab,
+      get().projectFiles,
+    );
 
     const userMessage: ChatMessage = {
       id: nextId("msg"),
@@ -461,7 +466,13 @@ export const useAiStore = create<AiChatState>((set, get) => ({
 
     const app = useAppStore.getState();
     const activeTab = app.tabs.find((item) => item.id === app.activeTabId) ?? null;
-    const built = assembleContext(get().context, app.tabs, activeTab, get().projectFiles);
+    const lastUser = [...messages].reverse().find((item) => item.role === "user");
+    const built = assembleContext(
+      { ...get().context, query: lastUser?.content ?? null },
+      app.tabs,
+      activeTab,
+      get().projectFiles,
+    );
     startTurn(conversation.id, provider, built.text);
   },
 }));

@@ -22,13 +22,37 @@ export default defineConfig({
   },
   envPrefix: ["VITE_", "TAURI_"],
   test: {
-    include: ["src/**/*.test.ts"],
+    // Includes component tests (*.tsx, happy-dom) alongside lib tests (node).
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     environment: "node",
+    // Threads pool: forks pool is incompatible with the Bun developer runtime
+    // (child_process.channel.unref missing), and works under Node CI too.
+    pool: "threads",
   },
   build: {
     target: "es2021",
     minify: "esbuild",
     sourcemap: false,
-    chunkSizeWarningLimit: 1200,
+    // Vendor splits + lazy panels keep every chunk under the warning limit.
+    chunkSizeWarningLimit: 500,
+    rollupOptions: {
+      output: {
+        // Prefix-based so adding or removing a grammar needs no config change.
+        // Grammars import the runtime core, never the reverse, so no cycle.
+        manualChunks(id) {
+          if (id.includes("/node_modules/@codemirror/lang-")) return "vendor-codemirror-langs";
+          if (id.includes("/node_modules/@codemirror/legacy-modes/")) return "vendor-codemirror-legacy";
+          if (id.includes("/node_modules/@replit/codemirror-vim/")) return "vendor-codemirror-vim";
+          if (id.includes("/node_modules/@codemirror/")) return "vendor-codemirror";
+          if (
+            id.includes("/node_modules/react/") ||
+            id.includes("/node_modules/react-dom/")
+          ) {
+            return "vendor-react";
+          }
+          if (id.includes("/node_modules/@tauri-apps/")) return "vendor-tauri";
+        },
+      },
+    },
   },
 });
