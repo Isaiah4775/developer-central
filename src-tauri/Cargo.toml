@@ -1,5 +1,5 @@
 [package]
-name = "dev-command-center"
+name = "developer-central"
 version = "1.1.1"
 description = "Premium desktop AI developer command center"
 authors = ["Developer Central"]
@@ -7,7 +7,7 @@ edition = "2021"
 rust-version = "1.77"
 
 [lib]
-name = "dev_command_center_lib"
+name = "developer_central_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

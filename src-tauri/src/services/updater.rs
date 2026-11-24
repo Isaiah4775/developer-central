@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const REPOSITORY: &str = "Isaiah4775/dev-command-center";
+const REPOSITORY: &str = "Isaiah4775/developer-central";
 
 #[derive(Debug)]
 pub struct UpdateResult {
@@ -30,7 +30,7 @@ fn repo_root(path: Option<&Path>) -> Result<PathBuf, String> {
     }
 
     Err(
-        "Source checkout not found. Open the local dev-command-center repository first, then try again."
+        "Source checkout not found. Open the local developer-central repository first, then try again."
             .into(),
     )
 }

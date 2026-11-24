@@ -18,7 +18,7 @@ const OLD_ID: &str = "com.devcommand.center";
 const NEW_ID: &str = "com.developercentral";
 const OLD_KEYCHAIN: &str = "com.devcommand.center.ai";
 const NEW_KEYCHAIN: &str = "com.developercentral.ai";
-const MARKER: &str = ".migrated-from-dev-command-center";
+const MARKER: &str = ".migrated-from-developer-central";
 
 /// Integration tokens are stored under these ids; AI provider ids are read
 /// from the migrated settings file.
