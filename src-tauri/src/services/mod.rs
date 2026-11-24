@@ -1,7 +1,8 @@
+pub mod diagnostics;
 pub mod git;
+pub mod github;
 pub mod integrations;
 pub mod plugins;
-pub mod github;
 pub mod secrets;
 pub mod shell;
 pub mod tools;

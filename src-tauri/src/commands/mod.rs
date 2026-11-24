@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod diagnostics;
 pub mod filesystem;
 pub mod git;
 pub mod integrations;

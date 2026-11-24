@@ -71,7 +71,16 @@ fn gh(root: &Path, args: &[&str]) -> Result<String, String> {
             message.to_string()
         });
     }
+
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+fn required_text(value: &str, label: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(format!("{label} cannot be empty"));
+    }
+    Ok(value.to_string())
 }
 
 pub fn status(root: &Path) -> GitHubStatus {
@@ -105,19 +114,69 @@ fn parse_items(raw: &str) -> Result<Vec<GitHubItem>, String> {
 }
 
 pub fn pull_requests(root: &Path) -> Result<Vec<GitHubItem>, String> {
-    let raw = gh(
-        root,
-        &["pr", "list", "--limit", "30", "--json", FIELDS],
-    )?;
+    let raw = gh(root, &["pr", "list", "--limit", "30", "--json", FIELDS])?;
     parse_items(&raw)
 }
 
 pub fn issues(root: &Path) -> Result<Vec<GitHubItem>, String> {
-    let raw = gh(
-        root,
-        &["issue", "list", "--limit", "30", "--json", FIELDS],
-    )?;
+    let raw = gh(root, &["issue", "list", "--limit", "30", "--json", FIELDS])?;
     parse_items(&raw)
+}
+
+pub fn create_issue(root: &Path, title: &str, body: &str) -> Result<String, String> {
+    let title = required_text(title, "Issue title")?;
+    let body = required_text(body, "Issue description")?;
+    gh(
+        root,
+        &["issue", "create", "--title", &title, "--body", &body],
+    )
+}
+
+pub fn create_pull_request(
+    root: &Path,
+    title: &str,
+    body: &str,
+    base: Option<&str>,
+) -> Result<String, String> {
+    let title = required_text(title, "Pull request title")?;
+    let body = required_text(body, "Pull request description")?;
+    let mut args = vec!["pr", "create", "--title", &title, "--body", &body];
+    let base_value;
+    if let Some(base) = base.map(str::trim).filter(|base| !base.is_empty()) {
+        base_value = base.to_string();
+        args.extend(["--base", &base_value]);
+    }
+    gh(root, &args)
+}
+
+pub fn comment_issue(root: &Path, number: u64, body: &str) -> Result<String, String> {
+    let body = required_text(body, "Comment")?;
+    let number = number.to_string();
+    gh(root, &["issue", "comment", &number, "--body", &body])
+}
+
+pub fn comment_pull_request(root: &Path, number: u64, body: &str) -> Result<String, String> {
+    let body = required_text(body, "Comment")?;
+    let number = number.to_string();
+    gh(root, &["pr", "comment", &number, "--body", &body])
+}
+
+pub fn review_pull_request(root: &Path, number: u64, approve: bool) -> Result<String, String> {
+    let number = number.to_string();
+    let action = if approve {
+        "--approve"
+    } else {
+        "--request-changes"
+    };
+    gh(root, &["pr", "review", &number, action])
+}
+
+pub fn merge_pull_request(root: &Path, number: u64) -> Result<String, String> {
+    let number = number.to_string();
+    gh(
+        root,
+        &["pr", "merge", &number, "--merge", "--delete-branch"],
+    )
 }
 
 #[cfg(test)]
@@ -135,7 +194,8 @@ mod tests {
 
     #[test]
     fn missing_author_becomes_empty() {
-        let raw = r#"[{"number":1,"title":"t","state":"OPEN","url":"u","author":null,"updatedAt":"x"}]"#;
+        let raw =
+            r#"[{"number":1,"title":"t","state":"OPEN","url":"u","author":null,"updatedAt":"x"}]"#;
         let items = parse_items(raw).expect("valid json");
         assert_eq!(items[0].author, "");
     }

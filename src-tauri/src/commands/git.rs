@@ -176,3 +176,79 @@ pub async fn github_issues(state: State<'_, AppState>) -> CmdResult<Vec<GitHubIt
         .await
         .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
 }
+
+#[tauri::command]
+pub async fn github_create_issue(
+    state: State<'_, AppState>,
+    title: String,
+    body: String,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || github::create_issue(&root, &title, &body))
+        .await
+        .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn github_create_pull_request(
+    state: State<'_, AppState>,
+    title: String,
+    body: String,
+    base: Option<String>,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        github::create_pull_request(&root, &title, &body, base.as_deref())
+    })
+    .await
+    .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn github_comment_issue(
+    state: State<'_, AppState>,
+    number: u64,
+    body: String,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || github::comment_issue(&root, number, &body))
+        .await
+        .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn github_comment_pull_request(
+    state: State<'_, AppState>,
+    number: u64,
+    body: String,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || github::comment_pull_request(&root, number, &body))
+        .await
+        .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn github_review_pull_request(
+    state: State<'_, AppState>,
+    number: u64,
+    approve: bool,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        github::review_pull_request(&root, number, approve)
+    })
+    .await
+    .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
+}
+
+#[tauri::command]
+pub async fn github_merge_pull_request(
+    state: State<'_, AppState>,
+    number: u64,
+) -> CmdResult<String> {
+    let root = state.require_root()?;
+    tauri::async_runtime::spawn_blocking(move || github::merge_pull_request(&root, number))
+        .await
+        .map_err(|error| format!("The GitHub task stopped unexpectedly: {error}"))?
+}

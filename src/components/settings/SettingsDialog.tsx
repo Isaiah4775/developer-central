@@ -1101,9 +1101,9 @@ export function SettingsDialog() {
               </div>
               <div className="settings__row">
                 <div>
-                  <div className="settings__row-label">Application updates</div>
+                  <div className="settings__row-label">Development checkout updates</div>
                   <div className="settings__row-hint">
-                    Pull changes from the Developer Central repository and rebuild the app.
+                    Pull changes from the Developer Central source repository and rebuild locally.
                   </div>
                 </div>
                 <div className="settings__row-control">
@@ -1112,7 +1112,7 @@ export function SettingsDialog() {
                     onClick={() => void runUpdate()}
                     disabled={!isDesktop || updateBusy}
                   >
-                    {updateBusy ? "Updating…" : "Check for updates"}
+                    {updateBusy ? "Updating…" : "Update checkout"}
                   </button>
                 </div>
               </div>
