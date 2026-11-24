@@ -19,6 +19,7 @@ const NEW_ID: &str = "com.developercentral";
 const OLD_KEYCHAIN: &str = "com.devcommand.center.ai";
 const NEW_KEYCHAIN: &str = "com.developercentral.ai";
 const MARKER: &str = ".migrated-from-developer-central";
+const LEGACY_MARKER: &str = ".migrated-from-dev-command-center";
 
 /// Integration tokens are stored under these ids; AI provider ids are read
 /// from the migrated settings file.
@@ -170,7 +171,7 @@ mod macos {
             report.skipped = true;
             return report;
         };
-        if new_dir.join(MARKER).exists() {
+        if new_dir.join(MARKER).exists() || new_dir.join(LEGACY_MARKER).exists() {
             report.skipped = true;
             return report;
         }
