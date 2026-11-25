@@ -14,6 +14,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
+#[cfg(target_os = "macos")]
 const SERVICE: &str = "com.developercentral.ai";
 const MAX_KEY_LEN: usize = 4096;
 
