@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Developer Central: Rust backend",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/src-tauri/target/debug/developer-central",
+      "windows": {
+        "program": "${workspaceFolder}/src-tauri/target/debug/developer-central.exe"
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Debug: Prepare app"
+    }
+  ]
+}

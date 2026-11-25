@@ -42,6 +42,14 @@ CI fails if `cargo fmt` is unformatted anywhere — run `cargo fmt` on
 - Secrets never enter settings JSON, chat, logs, or the browser — they go
   through the Rust secrets service (OS keychain).
 
+## VS Code
+
+The workspace recommends Rust Analyzer and CodeLLDB and includes tasks for
+frontend checks, Rust checks, and builds. Use **Developer Central: Rust backend**
+from Run and Debug to build and launch the native app under the debugger; the
+launch task starts the Vite dev server automatically. The configuration assumes
+Node.js and Rust are available on `PATH`.
+
 ## Before you push
 
 Run the full check list above locally. If CI goes red on formatting alone,
