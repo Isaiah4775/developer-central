@@ -170,7 +170,9 @@ without overwriting existing data.
 
   Diagnostics (Problems) and the editor's lint squiggles/gutter/`F8` run the
   project's configured typecheck/lint/compiler command on demand and after
-  saves. *Format document* / *Format on save* shell out to `prettier`,
+  saves. Checks have a 120 s timeout by default; `DCC_DIAGNOSTICS_TIMEOUT_SECS`
+  can override it (clamped to 5–3600 s), and timed-out process trees are
+  terminated. *Format document* / *Format on save* shell out to `prettier`,
   `rustfmt`, `black`, `gofmt` or `shfmt` and fail loudly when one is missing.
 - **Editor, structural gaps:** no split view, no debugger, no git gutter/
   blame, no sticky scroll, no snippets, and no semantic refactors. Vim
