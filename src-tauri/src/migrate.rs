@@ -14,11 +14,17 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "macos")]
 const OLD_ID: &str = "com.devcommand.center";
+#[cfg(target_os = "macos")]
 const NEW_ID: &str = "com.developercentral";
+#[cfg(target_os = "macos")]
 const OLD_KEYCHAIN: &str = "com.devcommand.center.ai";
+#[cfg(target_os = "macos")]
 const NEW_KEYCHAIN: &str = "com.developercentral.ai";
+#[cfg(target_os = "macos")]
 const MARKER: &str = ".migrated-from-developer-central";
+#[cfg(target_os = "macos")]
 const LEGACY_MARKER: &str = ".migrated-from-dev-command-center";
 
 /// Integration tokens are stored under these ids; AI provider ids are read
@@ -26,6 +32,7 @@ const LEGACY_MARKER: &str = ".migrated-from-dev-command-center";
 const INTEGRATION_IDS: [&str; 5] = ["figma", "linear", "jira", "notion", "slack"];
 
 #[derive(Debug, Default)]
+#[cfg(target_os = "macos")]
 pub struct Report {
     pub copied: Vec<PathBuf>,
     pub keychain_moved: Vec<String>,
