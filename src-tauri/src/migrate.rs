@@ -11,21 +11,31 @@
 //! the copy has been read back. A marker file stops the whole thing from
 //! running twice.
 
+#[cfg(any(target_os = "macos", test))]
 use std::fs;
+#[cfg(any(target_os = "macos", test))]
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "macos")]
 const OLD_ID: &str = "com.devcommand.center";
+#[cfg(target_os = "macos")]
 const NEW_ID: &str = "com.developercentral";
+#[cfg(target_os = "macos")]
 const OLD_KEYCHAIN: &str = "com.devcommand.center.ai";
+#[cfg(target_os = "macos")]
 const NEW_KEYCHAIN: &str = "com.developercentral.ai";
+#[cfg(target_os = "macos")]
 const MARKER: &str = ".migrated-from-developer-central";
+#[cfg(target_os = "macos")]
 const LEGACY_MARKER: &str = ".migrated-from-dev-command-center";
 
 /// Integration tokens are stored under these ids; AI provider ids are read
 /// from the migrated settings file.
+#[cfg(any(target_os = "macos", test))]
 const INTEGRATION_IDS: [&str; 5] = ["figma", "linear", "jira", "notion", "slack"];
 
 #[derive(Debug, Default)]
+#[cfg(target_os = "macos")]
 pub struct Report {
     pub copied: Vec<PathBuf>,
     pub keychain_moved: Vec<String>,
@@ -55,6 +65,7 @@ pub fn run() {
 
 /// Provider ids recorded in a settings file, so keychain items can be found
 /// without guessing (a user may have renamed or added providers).
+#[cfg(any(target_os = "macos", test))]
 pub fn provider_ids(settings_json: &str) -> Vec<String> {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(settings_json) else {
         return Vec::new();
@@ -74,6 +85,7 @@ pub fn provider_ids(settings_json: &str) -> Vec<String> {
 
 /// Accounts whose keychain items may need moving: every provider plus the
 /// fixed integration ids, without duplicates.
+#[cfg(any(target_os = "macos", test))]
 pub fn secret_accounts(providers: &[String]) -> Vec<String> {
     let mut accounts: Vec<String> = providers.to_vec();
     for id in INTEGRATION_IDS {
@@ -93,6 +105,7 @@ pub fn secret_accounts(providers: &[String]) -> Vec<String> {
 
 /// Copy a file tree without ever replacing an existing file.
 /// Returns the paths that were created.
+#[cfg(any(target_os = "macos", test))]
 pub fn copy_tree(from: &Path, to: &Path) -> Result<Vec<PathBuf>, String> {
     let mut created = Vec::new();
     if from.is_dir() {
