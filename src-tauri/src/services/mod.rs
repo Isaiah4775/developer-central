@@ -6,5 +6,6 @@ pub mod integrations;
 pub mod plugins;
 pub mod secrets;
 pub mod shell;
+pub mod terminal;
 pub mod tools;
 pub mod updater;

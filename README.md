@@ -47,11 +47,18 @@ require approval.
 Requirements:
 
 - Node.js 20 or newer
-- Rust 1.77 or newer
+- Rust 1.96 or newer
+- Zig 0.17.x (required to build the terminal engine on Linux and
+  Windows)
 - Platform packages required by Tauri
 
 Linux packages for the release workflow include WebKitGTK 4.1, AppIndicator,
 librsvg, and GLib development files.
+
+The interactive terminal uses `libghostty-vt` for terminal emulation and
+`portable-pty` for process and PTY management. Its first build downloads the
+pinned Ghostty VT sources and dependencies; subsequent builds use Cargo's
+cache.
 
 Install dependencies and start the desktop app:
 

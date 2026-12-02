@@ -91,6 +91,35 @@ export interface CommandOutput {
   cwd?: string | null;
 }
 
+export interface TerminalCell {
+  x: number;
+  width: number;
+  text: string;
+  foreground: string;
+  background: string;
+  bold: boolean;
+  faint: boolean;
+  italic: boolean;
+  underline: boolean;
+  strikethrough: boolean;
+  invisible: boolean;
+}
+
+export interface TerminalFrame {
+  sessionId: string;
+  rows: { cells: TerminalCell[] }[];
+  cursorX: number;
+  cursorY: number;
+  cursorVisible: boolean;
+  foreground: string;
+  background: string;
+}
+
+export interface TerminalExit {
+  sessionId: string;
+  code: number | null;
+}
+
 export interface AppInfo {
   name: string;
   version: string;

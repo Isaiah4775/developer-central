@@ -28,6 +28,10 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      - uses: mlugg/setup-zig@v2
+        if: runner.os != 'macOS'
+        with:
+          version: 0.17.0
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |

@@ -80,6 +80,151 @@
   background: var(--editor-bg);
 }
 
+.terminal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.terminal-toolbar__tab,
+.terminal-toolbar__actions button {
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.terminal-toolbar__tab--active {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.terminal-toolbar__actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.terminal-toolbar__actions button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.terminal-toolbar__actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.terminal__screen-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+  background: var(--terminal-background, var(--editor-bg));
+}
+
+.terminal-screen {
+  width: max-content;
+  min-width: 100%;
+  color: var(--terminal-foreground, var(--text-primary));
+  font-family: var(--font-mono);
+  font-size: var(--terminal-font-size, 12px);
+  line-height: 1.35;
+  user-select: text;
+}
+
+.terminal-screen__row {
+  display: flex;
+  height: 1.35em;
+  white-space: pre;
+}
+
+.terminal-screen__cell {
+  display: inline-block;
+  flex: 0 0 var(--cell-width, 1ch);
+  height: 1.35em;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.terminal-screen__cell--bold {
+  font-weight: 700;
+}
+
+.terminal-screen__cell--faint {
+  color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.terminal-screen__cell--italic {
+  font-style: italic;
+}
+
+.terminal-screen__cell--underline {
+  text-decoration: underline;
+}
+
+.terminal-screen__cell--strikethrough {
+  text-decoration-line: line-through;
+}
+
+.terminal-screen__cell--invisible {
+  color: transparent !important;
+}
+
+.terminal-screen__cell--underline.terminal-screen__cell--strikethrough {
+  text-decoration-line: underline line-through;
+}
+
+.terminal-screen__cell--cursor {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+  filter: brightness(1.35);
+}
+
+.terminal-screen__empty {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--terminal-font-size, 12px);
+}
+
+.terminal__keyboard-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
+
+.terminal__error {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  color: var(--danger);
+  font-size: 11px;
+  border-bottom: 1px solid var(--border);
+}
+
+.terminal__status {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .terminal__output {
   flex: 1;
   min-height: 0;

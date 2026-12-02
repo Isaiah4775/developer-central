@@ -4,6 +4,7 @@
  * argument names live in exactly one place.
  */
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
   AppInfo,
@@ -27,6 +28,8 @@ import type {
   SearchHit,
   Settings,
   TextFile,
+  TerminalExit,
+  TerminalFrame,
   WriteOutcome,
 } from "@/types";
 
@@ -377,6 +380,54 @@ export async function writeTerminalInput(input: string): Promise<void> {
 export async function terminateTerminal(): Promise<void> {
   assertDesktop();
   return invoke<void>("terminate_terminal");
+}
+
+export async function startTerminalSession(
+  shell: string,
+  cols: number,
+  rows: number,
+): Promise<string> {
+  assertDesktop();
+  return invoke<string>("terminal_start", { shell, cols, rows });
+}
+
+export async function writeInteractiveTerminal(sessionId: string, input: string): Promise<void> {
+  assertDesktop();
+  return invoke<void>("terminal_input", { sessionId, input });
+}
+
+export async function resizeInteractiveTerminal(
+  sessionId: string,
+  cols: number,
+  rows: number,
+): Promise<void> {
+  assertDesktop();
+  return invoke<void>("terminal_resize", { sessionId, cols, rows });
+}
+
+export async function scrollInteractiveTerminal(sessionId: string, delta: number): Promise<void> {
+  assertDesktop();
+  return invoke<void>("terminal_scroll", { sessionId, delta });
+}
+
+export async function clearInteractiveTerminal(sessionId: string): Promise<void> {
+  assertDesktop();
+  return invoke<void>("terminal_clear", { sessionId });
+}
+
+export async function stopTerminalSession(sessionId: string): Promise<void> {
+  assertDesktop();
+  return invoke<void>("terminal_stop", { sessionId });
+}
+
+export async function onTerminalFrame(handler: (frame: TerminalFrame) => void): Promise<() => void> {
+  assertDesktop();
+  return listen<TerminalFrame>("terminal://frame", ({ payload }) => handler(payload));
+}
+
+export async function onTerminalExit(handler: (exit: TerminalExit) => void): Promise<() => void> {
+  assertDesktop();
+  return listen<TerminalExit>("terminal://exit", ({ payload }) => handler(payload));
 }
 
 /* -------------------------------- settings ------------------------------- */

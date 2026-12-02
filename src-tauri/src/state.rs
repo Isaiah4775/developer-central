@@ -1,11 +1,13 @@
 use std::path::PathBuf;
 use std::process::{Child, ExitStatus};
 use std::sync::Mutex;
+use tauri::AppHandle;
 
 /// Process-wide app state for the open project and active terminal process.
 #[derive(Default)]
 pub struct AppState {
     inner: Mutex<StateInner>,
+    pub interactive_terminal: crate::services::terminal::TerminalManager,
 }
 
 #[derive(Default)]
@@ -112,5 +114,21 @@ impl AppState {
             .map_err(|error| format!("Could not terminate terminal process: {error}"))?;
 
         Ok(())
+    }
+
+    pub fn start_interactive_terminal(
+        &self,
+        app: AppHandle,
+        shell: &str,
+        cols: u16,
+        rows: u16,
+    ) -> Result<String, String> {
+        let root = self
+            .root()
+            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+        self.interactive_terminal
+            .start(app, root, shell, cols, rows)
     }
 }
