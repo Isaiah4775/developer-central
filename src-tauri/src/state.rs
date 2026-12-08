@@ -28,12 +28,6 @@ impl AppState {
         }
     }
 
-    pub fn clear_root(&self) {
-        if let Ok(mut guard) = self.inner.lock() {
-            guard.root = None;
-        }
-    }
-
     pub fn set_remote_mount(
         &self,
         mount: crate::services::remote::RemoteMount,
