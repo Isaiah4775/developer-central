@@ -54,20 +54,13 @@ impl RemoteMount {
 
         std::thread::sleep(std::time::Duration::from_millis(350));
         if !is_mounted(&root) {
-            let output = process
-                .stderr
-                .as_ref()
-                .and_then(|stderr| stderr.try_clone().ok())
-                .and_then(|mut stderr| {
-                    use std::io::Read;
-                    let mut text = String::new();
-                    stderr.read_to_string(&mut text).ok().map(|_| text)
-                })
-                .unwrap_or_default();
             let mut process = process;
             let _ = process.kill();
-            let _ = process.wait();
+            let output = process
+                .wait_with_output()
+                .map(|output| String::from_utf8_lossy(&output.stderr).into_owned());
             let _ = fs::remove_dir(&root);
+            let output = output.map_err(|error| format!("Could not read sshfs output: {error}"))?;
             return Err(if output.trim().is_empty() {
                 "sshfs could not mount the remote project".into()
             } else {

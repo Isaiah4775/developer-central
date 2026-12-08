@@ -32,31 +32,31 @@ impl AppState {
         if let Ok(mut guard) = self.inner.lock() {
             guard.root = None;
         }
+    }
 
-        pub fn set_remote_mount(
-            &self,
-            mount: crate::services::remote::RemoteMount,
-        ) -> Result<PathBuf, String> {
-            let root = mount.mountpoint.clone();
-            let mut guard = self
-                .inner
-                .lock()
-                .map_err(|_| "Project state is unavailable".to_string())?;
-            if let Some(previous) = guard.remote_mount.take() {
-                previous.unmount();
-            }
-            guard.root = Some(root.clone());
-            guard.remote_mount = Some(mount);
-            Ok(root)
+    pub fn set_remote_mount(
+        &self,
+        mount: crate::services::remote::RemoteMount,
+    ) -> Result<PathBuf, String> {
+        let root = mount.mountpoint.clone();
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| "Project state is unavailable".to_string())?;
+        if let Some(previous) = guard.remote_mount.take() {
+            previous.unmount();
         }
+        guard.root = Some(root.clone());
+        guard.remote_mount = Some(mount);
+        Ok(root)
+    }
 
-        pub fn disconnect_remote(&self) {
-            if let Ok(mut guard) = self.inner.lock() {
-                if let Some(mount) = guard.remote_mount.take() {
-                    mount.unmount();
-                }
-                guard.root = None;
+    pub fn disconnect_remote(&self) {
+        if let Ok(mut guard) = self.inner.lock() {
+            if let Some(mount) = guard.remote_mount.take() {
+                mount.unmount();
             }
+            guard.root = None;
         }
     }
 
