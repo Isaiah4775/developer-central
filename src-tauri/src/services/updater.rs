@@ -11,29 +11,37 @@ pub struct UpdateResult {
     pub output: String,
 }
 
-fn repo_root(path: Option<&Path>) -> Result<PathBuf, String> {
-    let start = path
-        .map(Path::to_path_buf)
-        .or_else(|| std::env::current_dir().ok())
-        .ok_or_else(|| "Could not determine the source checkout location".to_string())?;
-
-    let mut candidate = start;
+fn find_repo_root(start: &Path) -> Option<PathBuf> {
+    let mut candidate = start.to_path_buf();
     loop {
         if candidate.join(".git").exists()
             && candidate.join("package.json").is_file()
             && candidate.join("src-tauri").is_dir()
         {
-            return Ok(candidate);
+            return Some(candidate);
         }
         if !candidate.pop() {
             break;
         }
     }
+    None
+}
 
-    Err(
-        "Source checkout not found. Open the local developer-central repository first, then try again."
-            .into(),
-    )
+fn repo_root_from(
+    path: Option<&Path>,
+    working_directory: Option<&Path>,
+) -> Result<PathBuf, String> {
+    path.and_then(find_repo_root)
+        .or_else(|| working_directory.and_then(find_repo_root))
+        .ok_or_else(|| {
+            "Source checkout not found. Open the local developer-central repository first, then try again."
+                .into()
+        })
+}
+
+fn repo_root(path: Option<&Path>) -> Result<PathBuf, String> {
+    let working_directory = std::env::current_dir().ok();
+    repo_root_from(path, working_directory.as_deref())
 }
 
 fn run(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
@@ -109,4 +117,42 @@ pub fn update(path: Option<&Path>) -> Result<UpdateResult, String> {
         },
         output,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir() -> PathBuf {
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock should be after Unix epoch")
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "developer-central-updater-{}-{timestamp}",
+            std::process::id()
+        ))
+    }
+
+    fn create_checkout(path: &Path) {
+        fs::create_dir_all(path.join(".git")).unwrap();
+        fs::create_dir_all(path.join("src-tauri")).unwrap();
+        fs::write(path.join("package.json"), "{}").unwrap();
+    }
+
+    #[test]
+    fn falls_back_to_working_directory_when_open_project_is_not_checkout() {
+        let root = temp_dir();
+        let project = root.join("project");
+        let checkout = root.join("checkout");
+        fs::create_dir_all(&project).unwrap();
+        create_checkout(&checkout);
+
+        let result = repo_root_from(Some(&project), Some(&checkout));
+
+        assert_eq!(result.unwrap(), checkout);
+        fs::remove_dir_all(root).unwrap();
+    }
 }
