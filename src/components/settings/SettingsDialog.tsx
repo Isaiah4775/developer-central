@@ -13,8 +13,9 @@ import type {
   EditorSettings,
   Settings,
   TerminalSettings,
+  RemoteProfile,
 } from "@/types";
-import { isDesktop, updateApp } from "@/services/backend";
+import { connectRemote, disconnectRemote, isDesktop, updateApp } from "@/services/backend";
 import { clearProviderKey, hasProviderKey, saveProviderKey } from "@/services/ai";
 import {
   MAX_PROVIDERS,
@@ -30,6 +31,7 @@ type SectionId =
   | "terminal"
   | "ai"
   | "integrations"
+  | "remote"
   | "plugins"
   | "keyboard"
   | "security"
@@ -41,6 +43,7 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName }[] = [
   { id: "terminal", label: "Terminal", icon: "terminal" },
   { id: "ai", label: "AI providers", icon: "sparkles" },
   { id: "integrations", label: "Integrations", icon: "plug" },
+  { id: "remote", label: "Remote workspaces", icon: "plug" },
   { id: "plugins", label: "Plugins", icon: "box" },
   { id: "keyboard", label: "Keyboard", icon: "keyboard" },
   { id: "security", label: "Security", icon: "shield" },
@@ -327,6 +330,7 @@ function PluginsSection() {
     } catch (error) {
       setNote(error instanceof Error ? error.message : String(error));
     }
+
   };
 
   return (
@@ -364,6 +368,118 @@ function PluginsSection() {
         )}
       </div>
       {note ? <p className="field__hint">{note}</p> : null}
+    </>
+  );
+}
+
+function RemoteSection({
+  profiles,
+  onChange,
+}: {
+  profiles: RemoteProfile[];
+  onChange: (profiles: RemoteProfile[]) => void;
+}) {
+  const openProject = useAppStore((state) => state.openProject);
+  const closeProject = useAppStore((state) => state.closeProject);
+  const [draft, setDraft] = useState<RemoteProfile>({
+    id: "", name: "", host: "", user: "", port: 22, path: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  const save = () => {
+    if (!draft.name.trim() || !draft.host.trim() || !draft.path.trim()) {
+      setNote("Name, host, and remote path are required.");
+      return;
+    }
+    const profile = {
+      ...draft,
+      id: draft.id || `remote-${Date.now().toString(36)}`,
+      name: draft.name.trim(),
+      host: draft.host.trim(),
+      user: draft.user.trim(),
+      path: draft.path.trim(),
+      port: Math.max(1, Math.min(65535, draft.port || 22)),
+    };
+    onChange([...profiles.filter((item) => item.id !== profile.id), profile]);
+    setDraft({ id: "", name: "", host: "", user: "", port: 22, path: "" });
+    setNote("Remote workspace saved.");
+  };
+
+  const connect = async (profile: RemoteProfile) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const project = await connectRemote(profile);
+      await openProject(project.path);
+      setNote(`Connected to ${profile.name}.`);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      await disconnectRemote();
+      await closeProject();
+      setNote("Remote workspace disconnected.");
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <h2 className="settings__section-title">Remote workspaces</h2>
+      <p className="settings__section-sub">
+        Mount a project over SSH with sshfs. SSH agent keys and ~/.ssh/config are used by the
+        system client; passwords and private keys are never stored here.
+      </p>
+      <div className="settings__group">
+        {profiles.map((profile) => (
+          <Row key={profile.id} label={profile.name} hint={`${profile.user ? `${profile.user}@` : ""}${profile.host}:${profile.port}${profile.path}`}>
+            <div className="row">
+              <button className="btn btn--sm" disabled={!isDesktop || busy} onClick={() => void connect(profile)}>Connect</button>
+              <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => onChange(profiles.filter((item) => item.id !== profile.id))}>Remove</button>
+            </div>
+          </Row>
+        ))}
+      </div>
+      <div className="settings__group">
+        <div className="field">
+          <label className="field__label" htmlFor="remote-name">Profile name</label>
+          <input id="remote-name" className="input" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Build server" />
+        </div>
+        <div className="row">
+          <div className="field" style={{ flex: 1 }}>
+            <label className="field__label" htmlFor="remote-user">User</label>
+            <input id="remote-user" className="input" value={draft.user} onChange={(event) => setDraft({ ...draft, user: event.target.value })} placeholder="ubuntu" />
+          </div>
+          <div className="field" style={{ width: 100 }}>
+            <label className="field__label" htmlFor="remote-port">Port</label>
+            <input id="remote-port" className="input" type="number" min={1} max={65535} value={draft.port} onChange={(event) => setDraft({ ...draft, port: Number(event.target.value) })} />
+          </div>
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="remote-host">Host</label>
+          <input id="remote-host" className="input" value={draft.host} onChange={(event) => setDraft({ ...draft, host: event.target.value })} placeholder="dev.example.com" />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="remote-path">Remote project path</label>
+          <input id="remote-path" className="input mono" value={draft.path} onChange={(event) => setDraft({ ...draft, path: event.target.value })} placeholder="/home/ubuntu/project" />
+        </div>
+        <div className="row">
+          <button className="btn btn--sm btn--primary" disabled={!isDesktop || busy} onClick={save}>Save workspace</button>
+          <button className="btn btn--sm btn--ghost" disabled={!isDesktop || busy} onClick={() => void disconnect()}>Disconnect</button>
+        </div>
+        {note ? <span className="field__hint">{note}</span> : null}
+      </div>
     </>
   );
 }
@@ -1022,6 +1138,16 @@ export function SettingsDialog() {
               </span>
             </div>
           </>
+        );
+
+      case "remote":
+        return (
+          <RemoteSection
+            profiles={settings.remoteProfiles}
+            onChange={(remoteProfiles) =>
+              update((current) => ({ ...current, remoteProfiles }))
+            }
+          />
         );
 
       case "plugins":

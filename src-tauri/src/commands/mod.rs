@@ -6,6 +6,7 @@ pub mod git;
 pub mod integrations;
 pub mod plugins;
 pub mod project;
+pub mod remote;
 pub mod settings;
 pub mod system;
 pub mod terminal;

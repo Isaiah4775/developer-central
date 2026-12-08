@@ -60,6 +60,10 @@ The interactive terminal uses `libghostty-vt` for terminal emulation and
 pinned Ghostty VT sources and dependencies; subsequent builds use Cargo's
 cache.
 
+Remote workspaces use the system `sshfs` client. SSH agent and `~/.ssh/config`
+authentication are supported by the system client; Developer Central does not
+store SSH passwords or private keys.
+
 Install dependencies and start the desktop app:
 
 ```bash

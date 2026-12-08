@@ -4,6 +4,7 @@ pub mod git;
 pub mod github;
 pub mod integrations;
 pub mod plugins;
+pub mod remote;
 pub mod secrets;
 pub mod shell;
 pub mod terminal;

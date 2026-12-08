@@ -234,7 +234,17 @@ export interface Settings {
   ai: AiSettings;
   recentProjects: string[];
   integrations: { jiraBaseUrl: string };
+  remoteProfiles: RemoteProfile[];
   disabledPlugins: string[];
+}
+
+export interface RemoteProfile {
+  id: string;
+  name: string;
+  host: string;
+  user: string;
+  port: number;
+  path: string;
 }
 
 export interface EditorTab {

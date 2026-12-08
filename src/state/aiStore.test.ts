@@ -86,6 +86,7 @@ function makeSettings(patch: Partial<Settings["ai"]> = {}): Settings {
     },
     recentProjects: [],
     integrations: { jiraBaseUrl: "" },
+    remoteProfiles: [],
     disabledPlugins: [],
   };
 }

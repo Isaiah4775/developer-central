@@ -89,7 +89,7 @@ pub fn open_project(
 
 #[tauri::command]
 pub fn close_project(state: State<'_, AppState>) {
-    state.clear_root();
+    state.disconnect_remote();
 }
 
 #[tauri::command]

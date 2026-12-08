@@ -77,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   recentProjects: [],
   integrations: { jiraBaseUrl: "" },
+  remoteProfiles: [],
   disabledPlugins: [],
 };
 
@@ -366,6 +367,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
             ...(settings.ai.agent ?? {}),
           },
         },
+        integrations: { ...DEFAULT_SETTINGS.integrations, ...settings.integrations },
+        remoteProfiles: settings.remoteProfiles ?? [],
         recentProjects: recent,
       };
       applyTheme(merged.theme, merged.accent);

@@ -22,6 +22,8 @@ pub struct Settings {
     /// Plugin ids the user turned off in Settings → Plugins.
     #[serde(default)]
     pub disabled_plugins: Vec<String>,
+    #[serde(default)]
+    pub remote_profiles: Vec<crate::commands::remote::RemoteProfile>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -137,6 +139,7 @@ impl Default for Settings {
             recent_projects: Vec::new(),
             integrations: IntegrationsSettings::default(),
             disabled_plugins: Vec::new(),
+            remote_profiles: Vec::new(),
         }
     }
 }

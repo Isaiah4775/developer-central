@@ -24,6 +24,7 @@ import type {
   GitInfo,
   GitStatus,
   ProjectInfo,
+  RemoteProfile,
   Problem,
   SearchHit,
   Settings,
@@ -77,6 +78,21 @@ export async function currentProject(): Promise<ProjectInfo | null> {
 export async function closeProject(): Promise<void> {
   assertDesktop();
   return invoke<void>("close_project");
+}
+
+export async function connectRemote(profile: RemoteProfile): Promise<ProjectInfo> {
+  assertDesktop();
+  return invoke<ProjectInfo>("remote_connect", { profile });
+}
+
+export async function disconnectRemote(): Promise<void> {
+  assertDesktop();
+  return invoke<void>("remote_disconnect");
+}
+
+export async function remoteConnected(): Promise<boolean> {
+  assertDesktop();
+  return invoke<boolean>("remote_connected");
 }
 
 export async function listDirectory(path?: string): Promise<FileEntry[]> {
