@@ -79,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   integrations: { jiraBaseUrl: "" },
   remoteProfiles: [],
   disabledPlugins: [],
+  ghosttyMirrorUrl: "",
 };
 
 export function applyTheme(theme: ThemeName, accent: AccentName): void {

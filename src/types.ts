@@ -236,6 +236,7 @@ export interface Settings {
   integrations: { jiraBaseUrl: string };
   remoteProfiles: RemoteProfile[];
   disabledPlugins: string[];
+  ghosttyMirrorUrl: string;
 }
 
 export interface RemoteProfile {

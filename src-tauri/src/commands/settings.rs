@@ -24,6 +24,8 @@ pub struct Settings {
     pub disabled_plugins: Vec<String>,
     #[serde(default)]
     pub remote_profiles: Vec<crate::commands::remote::RemoteProfile>,
+    #[serde(default)]
+    pub ghostty_mirror_url: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -140,6 +142,7 @@ impl Default for Settings {
             integrations: IntegrationsSettings::default(),
             disabled_plugins: Vec::new(),
             remote_profiles: Vec::new(),
+            ghostty_mirror_url: String::new(),
         }
     }
 }

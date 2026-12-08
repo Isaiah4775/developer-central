@@ -44,15 +44,8 @@ fn repo_root(path: Option<&Path>) -> Result<PathBuf, String> {
     repo_root_from(path, working_directory.as_deref())
 }
 
-fn run(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
-    let executable = if cfg!(windows) && program == "npm" {
-        "npm.cmd"
-    } else {
-        program
-    };
-    let output = Command::new(executable)
-        .args(args)
-        .current_dir(root)
+fn run_command(mut command: Command, program: &str, args: &[&str]) -> Result<String, String> {
+    let output = command
         .output()
         .map_err(|error| format!("Could not run {program}: {error}"))?;
     let mut text = String::from_utf8_lossy(&output.stdout).to_string();
@@ -69,7 +62,75 @@ fn run(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
     Ok(text)
 }
 
-pub fn update(path: Option<&Path>) -> Result<UpdateResult, String> {
+fn executable(program: &str) -> &str {
+    if cfg!(windows) && program == "npm" {
+        "npm.cmd"
+    } else {
+        program
+    }
+}
+
+fn run_with_env(
+    root: &Path,
+    program: &str,
+    args: &[&str],
+    env: Option<(&str, &str)>,
+) -> Result<String, String> {
+    let mut command = Command::new(executable(program));
+    command.args(args).current_dir(root);
+    if let Some((name, value)) = env {
+        command.env(name, value);
+    }
+    run_command(command, program, args)
+}
+
+fn build_command(root: &Path, mirror_url: Option<&str>) -> Command {
+    let args = ["run", "tauri", "--", "build"];
+    let mut command = Command::new(executable("npm"));
+    command
+        .args(args)
+        .current_dir(root)
+        .env_remove("GHOSTTY_RELEASE_URL");
+    if let Some(url) = mirror_url {
+        command.env("GHOSTTY_RELEASE_URL", url);
+    }
+    command
+}
+
+fn run_build(root: &Path, mirror_url: Option<&str>) -> Result<String, String> {
+    run_command(
+        build_command(root, mirror_url),
+        "npm",
+        &["run", "tauri", "--", "build"],
+    )
+}
+
+fn run(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
+    run_with_env(root, program, args, None)
+}
+
+fn normalize_mirror_url(mirror_url: Option<&str>) -> Result<Option<String>, String> {
+    let Some(url) = mirror_url.map(str::trim).filter(|url| !url.is_empty()) else {
+        return Ok(None);
+    };
+    let Some((scheme, remainder)) = url.split_once("://") else {
+        return Err("Ghostty mirror URL must start with http:// or https://".into());
+    };
+    let authority = remainder.split('/').next().unwrap_or_default();
+    if !matches!(scheme, "http" | "https")
+        || authority.is_empty()
+        || authority.contains('@')
+        || url.chars().any(char::is_whitespace)
+        || url.contains('?')
+        || url.contains('#')
+    {
+        return Err("Ghostty mirror URL must be an http(s) base URL without credentials, query, or fragment".into());
+    }
+    Ok(Some(url.trim_end_matches('/').to_string()))
+}
+
+pub fn update(path: Option<&Path>, mirror_url: Option<&str>) -> Result<UpdateResult, String> {
+    let mirror_url = normalize_mirror_url(mirror_url)?;
     let root = repo_root(path)?;
     let remote = run(&root, "git", &["remote", "get-url", "origin"])?;
     let remote = remote.to_lowercase();
@@ -101,7 +162,7 @@ pub fn update(path: Option<&Path>) -> Result<UpdateResult, String> {
             output.push('\n');
             output.push_str(&dependencies);
         }
-        let build = run(&root, "npm", &["run", "tauri", "--", "build"])?;
+        let build = run_build(&root, mirror_url.as_deref())?;
         if !build.is_empty() {
             output.push('\n');
             output.push_str(&build);
@@ -154,5 +215,47 @@ mod tests {
 
         assert_eq!(result.unwrap(), checkout);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn normalizes_valid_mirror_base_url() {
+        assert_eq!(
+            normalize_mirror_url(Some(" https://mirror.example/releases/ ")).unwrap(),
+            Some("https://mirror.example/releases".into())
+        );
+        assert_eq!(normalize_mirror_url(Some("  ")).unwrap(), None);
+    }
+
+    #[test]
+    fn rejects_invalid_mirror_urls() {
+        for invalid in [
+            "ftp://mirror.example/releases",
+            "https://user:password@mirror.example/releases",
+            "https://mirror.example/releases?token=secret",
+            "https://mirror.example/releases#fragment",
+        ] {
+            assert!(normalize_mirror_url(Some(invalid)).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn build_uses_only_the_configured_mirror() {
+        let root = Path::new("/checkout");
+        let configured = build_command(root, Some("https://mirror.example/release"));
+        let env = configured
+            .get_envs()
+            .find(|(name, _)| *name == "GHOSTTY_RELEASE_URL")
+            .map(|(_, value)| value);
+        assert_eq!(
+            env,
+            Some(Some(std::ffi::OsStr::new("https://mirror.example/release")))
+        );
+
+        let upstream = build_command(root, None);
+        let env = upstream
+            .get_envs()
+            .find(|(name, _)| *name == "GHOSTTY_RELEASE_URL")
+            .map(|(_, value)| value);
+        assert_eq!(env, Some(None));
     }
 }

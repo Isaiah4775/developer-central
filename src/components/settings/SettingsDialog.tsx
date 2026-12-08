@@ -612,7 +612,7 @@ export function SettingsDialog() {
     setUpdateBusy(true);
     setUpdateNote(null);
     try {
-      const result = await updateApp(project?.path);
+      const result = await updateApp(project?.path, settings.ghosttyMirrorUrl);
       setUpdateNote(
         result.output.trim() ? `${result.message}\n\n${result.output.trim()}` : result.message,
       );
@@ -1287,6 +1287,30 @@ export function SettingsDialog() {
                     {updateBusy ? "Updating…" : "Update checkout"}
                   </button>
                 </div>
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor="ghostty-mirror-url">
+                  Ghostty release mirror URL
+                </label>
+                <input
+                  id="ghostty-mirror-url"
+                  className="input"
+                  type="url"
+                  value={settings.ghosttyMirrorUrl}
+                  placeholder="https://mirror.example/libghostty-vt/1.0.1"
+                  onChange={(event) =>
+                    update((current) => ({
+                      ...current,
+                      ghosttyMirrorUrl: event.target.value,
+                    }))
+                  }
+                  spellCheck={false}
+                  autoComplete="url"
+                />
+                <span className="field__hint">
+                  Optional trusted mirror base for the pinned Ghostty release files. Leave blank
+                  to use upstream. Downloads are SHA-256 verified.
+                </span>
               </div>
             </div>
             {updateNote ? <pre className="settings__note">{updateNote}</pre> : null}

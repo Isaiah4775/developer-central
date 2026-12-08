@@ -73,14 +73,19 @@ pub fn app_info(app: AppHandle) -> AppInfo {
 }
 
 #[tauri::command]
-pub async fn update_app(path: Option<String>) -> Result<UpdateResult, String> {
+pub async fn update_app(
+    path: Option<String>,
+    ghostty_mirror_url: Option<String>,
+) -> Result<UpdateResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        crate::services::updater::update(path.as_deref().map(Path::new)).map(|result| {
-            UpdateResult {
-                updated: result.updated,
-                message: result.message,
-                output: result.output,
-            }
+        crate::services::updater::update(
+            path.as_deref().map(Path::new),
+            ghostty_mirror_url.as_deref(),
+        )
+        .map(|result| UpdateResult {
+            updated: result.updated,
+            message: result.message,
+            output: result.output,
         })
     })
     .await

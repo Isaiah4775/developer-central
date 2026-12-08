@@ -476,9 +476,12 @@ export interface UpdateResult {
   output: string;
 }
 
-export async function updateApp(path?: string): Promise<UpdateResult> {
+export async function updateApp(path?: string, ghosttyMirrorUrl?: string): Promise<UpdateResult> {
   assertDesktop();
-  return invoke<UpdateResult>("update_app", { path: path ?? null });
+  return invoke<UpdateResult>("update_app", {
+    path: path ?? null,
+    ghosttyMirrorUrl: ghosttyMirrorUrl ?? null,
+  });
 }
 
 /** Shut the whole process down (the frontend guards this with a save check). */

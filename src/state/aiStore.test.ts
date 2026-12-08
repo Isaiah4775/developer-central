@@ -88,6 +88,7 @@ function makeSettings(patch: Partial<Settings["ai"]> = {}): Settings {
     integrations: { jiraBaseUrl: "" },
     remoteProfiles: [],
     disabledPlugins: [],
+    ghosttyMirrorUrl: "",
   };
 }
 
