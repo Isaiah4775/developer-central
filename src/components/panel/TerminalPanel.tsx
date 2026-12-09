@@ -4,15 +4,12 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type FormEvent,
   type KeyboardEvent,
 } from "react";
 import * as backend from "@/services/backend";
 import { useAppStore } from "@/state/store";
 import { TerminalScreen } from "@/components/panel/TerminalScreen";
 import type { TerminalFrame } from "@/types";
-
-type TerminalView = "shell" | "agent";
 
 const KEY_SEQUENCES: Record<string, string> = {
   ArrowUp: "\u001b[A",
@@ -67,28 +64,16 @@ function frameBelongsToSession(frameRef: { current: TerminalFrame | null }, sess
 
 /** Persistent PTY shell rendered from libghostty-vt frames. */
 export function TerminalPanel() {
-  const lines = useAppStore((state) => state.terminalLines);
-  const history = useAppStore((state) => state.terminalHistory);
-  const cwd = useAppStore((state) => state.terminalCwd);
-  const runTerminal = useAppStore((state) => state.runTerminal);
-  const writeTerminalInput = useAppStore((state) => state.writeTerminalInput);
-  const terminalRunning = useAppStore((state) => state.terminalRunning);
-  const terminateTerminal = useAppStore((state) => state.terminateTerminal);
-  const clearTerminal = useAppStore((state) => state.clearTerminal);
   const project = useAppStore((state) => state.project);
   const fontSize = useAppStore((state) => state.settings.terminal.fontSize);
   const shell = useAppStore((state) => state.settings.terminal.shell);
   const focusToken = useAppStore((state) => state.terminalFocusToken);
 
-  const [view, setView] = useState<TerminalView>("shell");
   const [frame, setFrame] = useState<TerminalFrame | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [shellExited, setShellExited] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [value, setValue] = useState("");
-  const [historyIndex, setHistoryIndex] = useState<number | null>(null);
-  const outputRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sessionRef = useRef<string | null>(null);
@@ -98,17 +83,8 @@ export function TerminalPanel() {
   const sizeRef = useRef("");
 
   useEffect(() => {
-    const element = outputRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [lines, view]);
-
-  useEffect(() => {
     if (focusToken > 0) inputRef.current?.focus();
   }, [focusToken]);
-
-  useEffect(() => {
-    if (view === "shell") inputRef.current?.focus();
-  }, [view]);
 
   useEffect(() => {
     if (!backend.isDesktop) return;
@@ -211,7 +187,7 @@ export function TerminalPanel() {
     observer.observe(screen);
     resize();
     return () => observer.disconnect();
-  }, [sessionId, fontSize, view]);
+  }, [sessionId, fontSize]);
 
   const send = useCallback(async (input: string) => {
     const id = sessionRef.current;
@@ -245,39 +221,6 @@ export function TerminalPanel() {
     if (event.altKey && event.key.length === 1) {
       event.preventDefault();
       void send(`\u001b${event.key}`);
-    }
-  };
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const command = value;
-    setValue("");
-    setHistoryIndex(null);
-    if (terminalRunning) {
-      void writeTerminalInput(`${command}\n`);
-    } else {
-      void runTerminal(command);
-    }
-  };
-
-  const onAgentKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (history.length === 0) return;
-      const next = historyIndex === null ? history.length - 1 : Math.max(0, historyIndex - 1);
-      setHistoryIndex(next);
-      setValue(history[next]);
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (historyIndex === null) return;
-      const next = historyIndex + 1;
-      if (next >= history.length) {
-        setHistoryIndex(null);
-        setValue("");
-      } else {
-        setHistoryIndex(next);
-        setValue(history[next]);
-      }
     }
   };
 
@@ -350,115 +293,58 @@ export function TerminalPanel() {
   return (
     <div className="terminal" style={style}>
       <div className="terminal-toolbar" role="tablist" aria-label="Terminal views">
-        <button
-          className={`terminal-toolbar__tab ${view === "shell" ? "terminal-toolbar__tab--active" : ""}`}
-          role="tab"
-          aria-selected={view === "shell"}
-          onClick={() => setView("shell")}
-        >
+        <span className="terminal-toolbar__tab terminal-toolbar__tab--active" role="tab" aria-selected="true">
           Shell
-        </button>
-        <button
-          className={`terminal-toolbar__tab ${view === "agent" ? "terminal-toolbar__tab--active" : ""}`}
-          role="tab"
-          aria-selected={view === "agent"}
-          onClick={() => setView("agent")}
-        >
-          Agent command log
-        </button>
-        {view === "shell" ? (
-          <div className="terminal-toolbar__actions">
-            <button type="button" onClick={() => void clearScreen()} disabled={!sessionId}>
-              Clear screen
+        </span>
+        <div className="terminal-toolbar__actions">
+          <button type="button" onClick={() => void clearScreen()} disabled={!sessionId}>
+            Clear screen
+          </button>
+          <button type="button" onClick={() => void stopShell()} disabled={!sessionId}>
+            Stop shell
+          </button>
+          {!sessionId && !starting && backend.isDesktop ? (
+            <button type="button" onClick={() => void startShell()}>
+              Start shell
             </button>
-            <button type="button" onClick={() => void stopShell()} disabled={!sessionId}>
-              Stop shell
-            </button>
-            {!sessionId && !starting && backend.isDesktop ? (
-              <button type="button" onClick={() => void startShell()}>
-                Start shell
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <div className="terminal-toolbar__actions">
-            {terminalRunning ? (
-              <button type="button" onClick={() => void terminateTerminal()}>
-                Stop command
-              </button>
-            ) : null}
-            <button type="button" onClick={clearTerminal}>
-              Clear log
-            </button>
-          </div>
-        )}
+          ) : null}
+        </div>
       </div>
       {error ? <div className="terminal__error" role="alert">{error}</div> : null}
-      {view === "shell" ? (
-        <div
-          className="terminal__screen-wrap"
-          ref={screenRef}
-          style={screenStyle}
-          onClick={() => inputRef.current?.focus()}
-        >
-          <TerminalScreen
-            frame={frame}
-            emptyMessage={emptyMessage}
-            onWheel={(delta) => {
-              const id = sessionRef.current;
-              if (id) void backend.scrollInteractiveTerminal(id, delta);
-            }}
-          />
-          <textarea
-            ref={inputRef}
-            className="terminal__keyboard-input"
-            onKeyDown={onKeyDown}
-            onInput={(event) => {
-              const inputEvent = event.nativeEvent as InputEvent;
-              const target = event.currentTarget;
-              if (inputEvent.isComposing || !target.value) return;
-              const input = target.value;
-              target.value = "";
-              void send(input);
-            }}
-            aria-label="Interactive terminal input"
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-          {shellExited ? <div className="terminal__status">Shell exited.</div> : null}
-        </div>
-      ) : (
-        <>
-          <div className="terminal__output" ref={outputRef} aria-live="polite">
-            {lines.map((line) => (
-              <pre key={line.id} className={`terminal-line terminal-line--${line.kind}`}>
-                {line.text}
-              </pre>
-            ))}
-          </div>
-          <form className="terminal__input-row" onSubmit={submit}>
-            <span className="terminal__prompt" title={project?.path}>
-              {cwd || project?.name || "no-project"} $
-            </span>
-            <input
-              className="terminal__input"
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              onKeyDown={onAgentKeyDown}
-              placeholder={
-                terminalRunning
-                  ? "Type input for the running command…"
-                  : "ls, git status, cat README.md…"
-              }
-              aria-label="Agent command"
-              spellCheck={false}
-              autoComplete="off"
-            />
-          </form>
-        </>
-      )}
+      <div
+        className="terminal__screen-wrap"
+        ref={screenRef}
+        style={screenStyle}
+        onClick={() => inputRef.current?.focus()}
+      >
+        <TerminalScreen
+          frame={frame}
+          emptyMessage={emptyMessage}
+          onWheel={(delta) => {
+            const id = sessionRef.current;
+            if (id) void backend.scrollInteractiveTerminal(id, delta);
+          }}
+        />
+        <textarea
+          ref={inputRef}
+          className="terminal__keyboard-input"
+          onKeyDown={onKeyDown}
+          onInput={(event) => {
+            const inputEvent = event.nativeEvent as InputEvent;
+            const target = event.currentTarget;
+            if (inputEvent.isComposing || !target.value) return;
+            const input = target.value;
+            target.value = "";
+            void send(input);
+          }}
+          aria-label="Interactive terminal input"
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        {shellExited ? <div className="terminal__status">Shell exited.</div> : null}
+      </div>
     </div>
   );
 }
