@@ -221,6 +221,7 @@ export const COMMANDS: AppCommand[] = [
     id: "project.close",
     title: "Close project",
     category: "Project",
+    shortcut: "Mod+Alt+W",
     when: hasProject,
     run: () => useAppStore.getState().closeProject(),
   },
