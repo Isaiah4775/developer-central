@@ -1,50 +1,56 @@
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const REPOSITORY_URL: &str = "https://github.com/Isaiah4775/developer-central.git";
 const REPOSITORY: &str = "Isaiah4775/developer-central";
-const LEGACY_REPOSITORY: &str = "Isaiah4775/dev-command-center";
 
 #[derive(Debug)]
 pub struct UpdateResult {
     pub updated: bool,
     pub message: String,
     pub output: String,
+    pub restarted: bool,
 }
 
-fn find_repo_root(start: &Path) -> Option<PathBuf> {
-    let mut candidate = start.to_path_buf();
-    loop {
-        if candidate.join(".git").exists()
-            && candidate.join("package.json").is_file()
-            && candidate.join("src-tauri").is_dir()
+fn login_shell_path() -> OsString {
+    let mut paths = Vec::new();
+    if let Some(shell) = std::env::var_os("SHELL") {
+        if let Ok(output) = Command::new(shell)
+            .args(["-l", "-i", "-c", "printf \"%s\" \"$PATH\""])
+            .output()
         {
-            return Some(candidate);
-        }
-        if !candidate.pop() {
-            break;
+            if output.status.success() {
+                paths.extend(std::env::split_paths(
+                    String::from_utf8_lossy(&output.stdout).trim(),
+                ));
+            }
         }
     }
-    None
-}
 
-fn repo_root_from(
-    path: Option<&Path>,
-    working_directory: Option<&Path>,
-) -> Result<PathBuf, String> {
-    path.and_then(find_repo_root)
-        .or_else(|| working_directory.and_then(find_repo_root))
-        .ok_or_else(|| {
-            "Source checkout not found. Open the local developer-central repository first, then try again."
-                .into()
-        })
-}
+    if let Some(path) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&path));
+    }
+    paths.extend(
+        ["/opt/homebrew/bin", "/usr/local/bin"]
+            .iter()
+            .map(PathBuf::from),
+    );
+    if let Some(home) = std::env::var_os("HOME") {
+        paths.push(PathBuf::from(home).join(".cargo/bin"));
+    }
 
-fn repo_root(path: Option<&Path>) -> Result<PathBuf, String> {
-    let working_directory = std::env::current_dir().ok();
-    repo_root_from(path, working_directory.as_deref())
+    let mut unique = Vec::new();
+    for path in paths {
+        if !unique.contains(&path) {
+            unique.push(path);
+        }
+    }
+    std::env::join_paths(unique).unwrap_or_default()
 }
 
 fn run_command(mut command: Command, program: &str, args: &[&str]) -> Result<String, String> {
+    command.env("PATH", login_shell_path());
     let output = command
         .output()
         .map_err(|error| format!("Could not run {program}: {error}"))?;
@@ -62,31 +68,15 @@ fn run_command(mut command: Command, program: &str, args: &[&str]) -> Result<Str
     Ok(text)
 }
 
-fn executable(program: &str) -> &str {
-    if cfg!(windows) && program == "npm" {
-        "npm.cmd"
-    } else {
-        program
-    }
-}
-
-fn run_with_env(
-    root: &Path,
-    program: &str,
-    args: &[&str],
-    env: Option<(&str, &str)>,
-) -> Result<String, String> {
-    let mut command = Command::new(executable(program));
+fn run(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
+    let mut command = Command::new(program);
     command.args(args).current_dir(root);
-    if let Some((name, value)) = env {
-        command.env(name, value);
-    }
     run_command(command, program, args)
 }
 
 fn build_command(root: &Path, mirror_url: Option<&str>) -> Command {
     let args = ["run", "tauri", "--", "build"];
-    let mut command = Command::new(executable("npm"));
+    let mut command = Command::new("npm");
     command
         .args(args)
         .current_dir(root)
@@ -103,10 +93,6 @@ fn run_build(root: &Path, mirror_url: Option<&str>) -> Result<String, String> {
         "npm",
         &["run", "tauri", "--", "build"],
     )
-}
-
-fn run(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {
-    run_with_env(root, program, args, None)
 }
 
 fn normalize_mirror_url(mirror_url: Option<&str>) -> Result<Option<String>, String> {
@@ -129,93 +115,167 @@ fn normalize_mirror_url(mirror_url: Option<&str>) -> Result<Option<String>, Stri
     Ok(Some(url.trim_end_matches('/').to_string()))
 }
 
-pub fn update(path: Option<&Path>, mirror_url: Option<&str>) -> Result<UpdateResult, String> {
-    let mirror_url = normalize_mirror_url(mirror_url)?;
-    let root = repo_root(path)?;
-    let remote = run(&root, "git", &["remote", "get-url", "origin"])?;
-    let remote = remote.to_lowercase();
-    if !remote.contains(&REPOSITORY.to_lowercase())
-        && !remote.contains(&LEGACY_REPOSITORY.to_lowercase())
+fn latest_commit() -> Result<String, String> {
+    let output = run(
+        Path::new("."),
+        "git",
+        &["ls-remote", REPOSITORY_URL, "HEAD"],
+    )?;
+    output
+        .split_whitespace()
+        .next()
+        .filter(|sha| !sha.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| format!("Could not determine the latest commit from {REPOSITORY}."))
+}
+
+fn short_sha(sha: &str) -> &str {
+    &sha[..sha.len().min(7)]
+}
+
+fn managed_repo_path() -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| {
+        "Could not determine the home directory for the updater cache.".to_string()
+    })?;
+    #[cfg(target_os = "macos")]
+    let cache = home.join("Library/Caches");
+    #[cfg(not(target_os = "macos"))]
+    let cache = home.join(".cache");
+    Ok(cache.join("developer-central/repo"))
+}
+
+fn prepare_checkout() -> Result<PathBuf, String> {
+    let repo = managed_repo_path()?;
+    let parent = repo
+        .parent()
+        .ok_or_else(|| "Updater cache path has no parent directory.".to_string())?;
+    std::fs::create_dir_all(parent)
+        .map_err(|error| format!("Could not create updater cache: {error}"))?;
+    if !repo.join(".git").exists() {
+        run(
+            parent,
+            "git",
+            &["clone", "--depth", "1", REPOSITORY_URL, "repo"],
+        )?;
+    } else {
+        run(&repo, "git", &["fetch", "origin"])?;
+        run(&repo, "git", &["reset", "--hard", "origin/HEAD"])?;
+    }
+    Ok(repo)
+}
+
+#[cfg(target_os = "macos")]
+fn running_app_bundle() -> Result<PathBuf, String> {
+    let executable = std::env::current_exe()
+        .map_err(|error| format!("Could not locate the running app: {error}"))?;
+    executable
+        .ancestors()
+        .find(|path| path.extension().is_some_and(|extension| extension == "app"))
+        .map(Path::to_path_buf)
+        .ok_or_else(|| "Could not locate the running .app bundle.".into())
+}
+
+#[cfg(target_os = "macos")]
+fn replace_running_app(repo: &Path) -> Result<(), String> {
+    let running_app = running_app_bundle()?;
+    let built_apps = repo.join("src-tauri/target/release/bundle/macos");
+    let running_name = running_app
+        .file_name()
+        .ok_or_else(|| "The running .app bundle has no name.".to_string())?;
+    let mut built_app = None;
+    for entry in std::fs::read_dir(&built_apps)
+        .map_err(|error| format!("Could not read built app bundles: {error}"))?
     {
-        return Err(format!(
-            "The selected folder is not {REPOSITORY}. Git remote: {}",
-            remote.trim()
-        ));
-    }
-
-    let status = run(&root, "git", &["status", "--porcelain"])?;
-    if !status.trim().is_empty() {
-        return Err(
-            "The source checkout has uncommitted changes. Commit or stash them before updating."
-                .into(),
-        );
-    }
-
-    let before = run(&root, "git", &["rev-parse", "HEAD"])?;
-    let mut output = run(&root, "git", &["pull", "--ff-only"])?;
-    let after = run(&root, "git", &["rev-parse", "HEAD"])?;
-    let updated = before.trim() != after.trim();
-
-    if updated {
-        let dependencies = run(&root, "npm", &["install", "--no-audit", "--no-fund"])?;
-        if !dependencies.is_empty() {
-            output.push('\n');
-            output.push_str(&dependencies);
-        }
-        let build = run_build(&root, mirror_url.as_deref())?;
-        if !build.is_empty() {
-            output.push('\n');
-            output.push_str(&build);
+        let path = entry
+            .map_err(|error| format!("Could not inspect a built app bundle: {error}"))?
+            .path();
+        if path.extension().is_some_and(|extension| extension == "app")
+            && path.file_name() == Some(running_name)
+        {
+            built_app = Some(path);
+            break;
         }
     }
+    let built_app = built_app.ok_or_else(|| {
+        format!(
+            "Could not find {} in the newly built macOS app bundles.",
+            running_name.to_string_lossy()
+        )
+    })?;
+
+    let backup = running_app.with_file_name(format!("{}.old", running_name.to_string_lossy()));
+    let staged = running_app.with_file_name(format!("{}.new", running_name.to_string_lossy()));
+    if backup.exists() {
+        std::fs::remove_dir_all(&backup)
+            .map_err(|error| format!("Could not remove the previous app backup: {error}"))?;
+    }
+    if staged.exists() {
+        std::fs::remove_dir_all(&staged)
+            .map_err(|error| format!("Could not remove a previous staged app: {error}"))?;
+    }
+    let mut ditto = Command::new("/usr/bin/ditto");
+    ditto.arg(&built_app).arg(&staged);
+    if let Err(error) = run_command(ditto, "ditto", &["built app", "staged app"]) {
+        let _ = std::fs::remove_dir_all(&staged);
+        return Err(error);
+    }
+    if let Err(error) = std::fs::rename(&running_app, &backup) {
+        let _ = std::fs::remove_dir_all(&staged);
+        return Err(format!("Could not back up the running app: {error}"));
+    }
+    if let Err(error) = std::fs::rename(&staged, &running_app) {
+        let rollback = std::fs::rename(&backup, &running_app);
+        let _ = std::fs::remove_dir_all(&staged);
+        return match rollback {
+            Ok(()) => Err(format!("Could not install the new app; restored the previous app: {error}")),
+            Err(rollback_error) => Err(format!(
+                "Could not install the new app ({error}) or restore the previous app ({rollback_error})."
+            )),
+        };
+    }
+    Ok(())
+}
+
+pub fn update(mirror_url: Option<&str>) -> Result<UpdateResult, String> {
+    let mirror_url = normalize_mirror_url(mirror_url)?;
+    let remote_commit = latest_commit()?;
+    let current_commit = env!("APP_GIT_COMMIT");
+    if remote_commit == current_commit {
+        return Ok(UpdateResult {
+            updated: false,
+            message: format!("Already up to date ({}).", short_sha(&remote_commit)),
+            output: String::new(),
+            restarted: false,
+        });
+    }
+
+    let root = prepare_checkout()?;
+    let mut output = run(&root, "npm", &["ci", "--no-audit", "--no-fund"])?;
+    let build = run_build(&root, mirror_url.as_deref())?;
+    if !build.is_empty() {
+        if !output.is_empty() {
+            output.push('\n');
+        }
+        output.push_str(&build);
+    }
+
+    #[cfg(target_os = "macos")]
+    replace_running_app(&root)?;
 
     Ok(UpdateResult {
-        updated,
-        message: if updated {
-            format!("Updated and rebuilt from {REPOSITORY}.")
-        } else {
-            "Already up to date; no rebuild was needed.".into()
-        },
+        updated: true,
+        message: format!(
+            "Updated and rebuilt from {REPOSITORY} at {}.",
+            short_sha(&remote_commit)
+        ),
         output,
+        restarted: cfg!(target_os = "macos"),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    fn temp_dir() -> PathBuf {
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock should be after Unix epoch")
-            .as_nanos();
-        std::env::temp_dir().join(format!(
-            "developer-central-updater-{}-{timestamp}",
-            std::process::id()
-        ))
-    }
-
-    fn create_checkout(path: &Path) {
-        fs::create_dir_all(path.join(".git")).unwrap();
-        fs::create_dir_all(path.join("src-tauri")).unwrap();
-        fs::write(path.join("package.json"), "{}").unwrap();
-    }
-
-    #[test]
-    fn falls_back_to_working_directory_when_open_project_is_not_checkout() {
-        let root = temp_dir();
-        let project = root.join("project");
-        let checkout = root.join("checkout");
-        fs::create_dir_all(&project).unwrap();
-        create_checkout(&checkout);
-
-        let result = repo_root_from(Some(&project), Some(&checkout));
-
-        assert_eq!(result.unwrap(), checkout);
-        fs::remove_dir_all(root).unwrap();
-    }
 
     #[test]
     fn normalizes_valid_mirror_base_url() {
@@ -257,5 +317,11 @@ mod tests {
             .find(|(name, _)| *name == "GHOSTTY_RELEASE_URL")
             .map(|(_, value)| value);
         assert_eq!(env, Some(None));
+    }
+
+    #[test]
+    fn short_sha_limits_commit_display_to_seven_characters() {
+        assert_eq!(short_sha("1234567890"), "1234567");
+        assert_eq!(short_sha("1234"), "1234");
     }
 }

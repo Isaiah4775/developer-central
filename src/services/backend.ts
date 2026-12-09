@@ -474,12 +474,12 @@ export interface UpdateResult {
   updated: boolean;
   message: string;
   output: string;
+  restarted: boolean;
 }
 
-export async function updateApp(path?: string, ghosttyMirrorUrl?: string): Promise<UpdateResult> {
+export async function updateApp(ghosttyMirrorUrl?: string): Promise<UpdateResult> {
   assertDesktop();
   return invoke<UpdateResult>("update_app", {
-    path: path ?? null,
     ghosttyMirrorUrl: ghosttyMirrorUrl ?? null,
   });
 }
