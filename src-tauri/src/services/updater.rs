@@ -30,18 +30,41 @@ fn find_repo_root(start: &Path) -> Option<PathBuf> {
 fn repo_root_from(
     path: Option<&Path>,
     working_directory: Option<&Path>,
+    managed_checkout: Option<&Path>,
 ) -> Result<PathBuf, String> {
     path.and_then(find_repo_root)
         .or_else(|| working_directory.and_then(find_repo_root))
+        .or_else(|| managed_checkout.and_then(find_repo_root))
         .ok_or_else(|| {
-            "Source checkout not found. Open the local developer-central repository first, then try again."
-                .into()
+            "Source checkout not found and the managed checkout could not be located.".into()
         })
 }
 
-fn repo_root(path: Option<&Path>) -> Result<PathBuf, String> {
-    let working_directory = std::env::current_dir().ok();
-    repo_root_from(path, working_directory.as_deref())
+fn clone_checkout(path: &Path) -> Result<String, String> {
+    if path.exists() {
+        return Err(format!(
+            "Managed source checkout path already exists but is not a valid checkout: {}",
+            path.display()
+        ));
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not create source checkout directory: {error}"))?;
+    }
+    run(
+        path.parent().unwrap_or_else(|| Path::new(".")),
+        "git",
+        &[
+            "clone",
+            "--depth",
+            "1",
+            "--branch",
+            "main",
+            "https://github.com/Isaiah4775/developer-central.git",
+            path.to_str()
+                .ok_or_else(|| "Source checkout path is not valid UTF-8".to_string())?,
+        ],
+    )
 }
 
 fn run_command(mut command: Command, program: &str, args: &[&str]) -> Result<String, String> {
@@ -129,9 +152,22 @@ fn normalize_mirror_url(mirror_url: Option<&str>) -> Result<Option<String>, Stri
     Ok(Some(url.trim_end_matches('/').to_string()))
 }
 
-pub fn update(path: Option<&Path>, mirror_url: Option<&str>) -> Result<UpdateResult, String> {
+pub fn update(
+    path: Option<&Path>,
+    managed_checkout: &Path,
+    mirror_url: Option<&str>,
+) -> Result<UpdateResult, String> {
     let mirror_url = normalize_mirror_url(mirror_url)?;
-    let root = repo_root(path)?;
+    let working_directory = std::env::current_dir().ok();
+    let (root, cloned, cloned_output) =
+        match repo_root_from(path, working_directory.as_deref(), Some(managed_checkout)) {
+            Ok(root) => (root, false, String::new()),
+            Err(_) => (
+                managed_checkout.to_path_buf(),
+                true,
+                clone_checkout(managed_checkout)?,
+            ),
+        };
     let remote = run(&root, "git", &["remote", "get-url", "origin"])?;
     let remote = remote.to_lowercase();
     if !remote.contains(&REPOSITORY.to_lowercase())
@@ -152,12 +188,19 @@ pub fn update(path: Option<&Path>, mirror_url: Option<&str>) -> Result<UpdateRes
     }
 
     let before = run(&root, "git", &["rev-parse", "HEAD"])?;
-    let mut output = run(&root, "git", &["pull", "--ff-only"])?;
+    let mut output = cloned_output;
+    let pull = run(&root, "git", &["pull", "--ff-only"])?;
+    if !pull.is_empty() {
+        if !output.is_empty() {
+            output.push('\n');
+        }
+        output.push_str(&pull);
+    }
     let after = run(&root, "git", &["rev-parse", "HEAD"])?;
-    let updated = before.trim() != after.trim();
+    let updated = cloned || before.trim() != after.trim();
 
     if updated {
-        let dependencies = run(&root, "npm", &["install", "--no-audit", "--no-fund"])?;
+        let dependencies = run(&root, "npm", &["ci", "--no-audit", "--no-fund"])?;
         if !dependencies.is_empty() {
             output.push('\n');
             output.push_str(&dependencies);
@@ -211,7 +254,19 @@ mod tests {
         fs::create_dir_all(&project).unwrap();
         create_checkout(&checkout);
 
-        let result = repo_root_from(Some(&project), Some(&checkout));
+        let result = repo_root_from(Some(&project), Some(&checkout), None);
+
+        assert_eq!(result.unwrap(), checkout);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn finds_managed_checkout_when_no_project_or_working_checkout_exists() {
+        let root = temp_dir();
+        let checkout = root.join("checkout");
+        create_checkout(&checkout);
+
+        let result = repo_root_from(None, None, Some(&checkout));
 
         assert_eq!(result.unwrap(), checkout);
         fs::remove_dir_all(root).unwrap();

@@ -74,12 +74,19 @@ pub fn app_info(app: AppHandle) -> AppInfo {
 
 #[tauri::command]
 pub async fn update_app(
+    app: AppHandle,
     path: Option<String>,
     ghostty_mirror_url: Option<String>,
 ) -> Result<UpdateResult, String> {
+    let managed_checkout = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not locate application data directory: {error}"))?
+        .join("developer-central-source");
     tauri::async_runtime::spawn_blocking(move || {
         crate::services::updater::update(
             path.as_deref().map(Path::new),
+            &managed_checkout,
             ghostty_mirror_url.as_deref(),
         )
         .map(|result| UpdateResult {

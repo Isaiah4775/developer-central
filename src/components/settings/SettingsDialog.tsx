@@ -1275,7 +1275,7 @@ export function SettingsDialog() {
                 <div>
                   <div className="settings__row-label">Development checkout updates</div>
                   <div className="settings__row-hint">
-                    Pull changes from the Developer Central source repository and rebuild locally.
+                    Clone or update the Developer Central source repository, then rebuild locally.
                   </div>
                 </div>
                 <div className="settings__row-control">
