@@ -612,7 +612,7 @@ export function SettingsDialog() {
     setUpdateBusy(true);
     setUpdateNote(null);
     try {
-      const result = await updateApp(project?.path, settings.ghosttyMirrorUrl);
+      const result = await updateApp(settings.ghosttyMirrorUrl);
       setUpdateNote(
         result.output.trim() ? `${result.message}\n\n${result.output.trim()}` : result.message,
       );
@@ -1273,9 +1273,10 @@ export function SettingsDialog() {
               </div>
               <div className="settings__row">
                 <div>
-                  <div className="settings__row-label">Development checkout updates</div>
+                  <div className="settings__row-label">Application updates</div>
                   <div className="settings__row-hint">
-                    Clone or update the Developer Central source repository, then rebuild locally.
+                    Check GitHub directly over the web, rebuild locally, then automatically replace
+                    and restart the app.
                   </div>
                 </div>
                 <div className="settings__row-control">
@@ -1284,7 +1285,7 @@ export function SettingsDialog() {
                     onClick={() => void runUpdate()}
                     disabled={!isDesktop || updateBusy}
                   >
-                    {updateBusy ? "Updating…" : "Update checkout"}
+                    {updateBusy ? "Updating…" : "Update app"}
                   </button>
                 </div>
               </div>
@@ -1315,8 +1316,9 @@ export function SettingsDialog() {
             </div>
             {updateNote ? <pre className="settings__note">{updateNote}</pre> : null}
             <p className="settings__note">
-              Updates require a local source checkout with Git, npm and the Tauri build
-              toolchain installed. The running app is not replaced automatically.
+              Updates use GitHub directly and a managed local checkout to build with your installed
+              Git, npm and Tauri toolchain. On macOS, the running app is replaced and restarted
+              automatically.
             </p>
           </>
         );

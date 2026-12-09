@@ -196,14 +196,15 @@ without overwriting existing data.
 - **Integrations:** Figma validates the token and links the file browser only
   (the Figma API cannot enumerate your files). Git/GitHub shell out to
   `git`/`gh` rather than using libgit2 or the REST API.
-- **Updates/signing:** bundles are unsigned; the in-app updater pulls the
-  source repo and rebuilds. If no source checkout is found, Settings → About
-  clones one into the app's data directory on first use. The build toolchain
-  and platform dependencies must already be installed. Settings → About
-  accepts an optional trusted Ghostty release mirror base URL for restricted
-  networks; leave it blank to use upstream. Mirror downloads are checked
-  against Ghostty's pinned SHA-256 hashes. See `SECURITY.md` to configure
-  signed releases.
+- **Updates/signing:** the in-app updater checks GitHub over HTTPS, maintains
+  a managed source clone in the user's cache, and rebuilds locally. On macOS,
+  it replaces the running app and restarts automatically; the local build
+  preserves ad-hoc signing and does not require an Apple Developer ID. Git,
+  Node/npm, the Tauri build toolchain and platform dependencies must be
+  installed. Settings → About accepts an optional trusted Ghostty release
+  mirror base URL for restricted networks; leave it blank to use upstream.
+  Mirror downloads are checked against Ghostty's pinned SHA-256 hashes. See
+  `SECURITY.md` to configure Developer ID signing.
 
 ## GitHub setup
 
