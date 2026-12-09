@@ -86,4 +86,36 @@ describe("CodeEditor", () => {
       expect(view?.dom.querySelectorAll(".cm-symbol-highlight")).toHaveLength(2);
     });
   });
+
+  it("highlights a complete hyphenated class name inside a string", async () => {
+    const source = [
+      'const first = <div className="icon-button" />;',
+      'const second = <div className="icon-button" />;',
+    ].join("\n");
+    render(
+      <CodeEditor
+        tab={{
+          ...tab,
+          id: "src/lib/classes.tsx",
+          path: "src/lib/classes.tsx",
+          title: "classes.tsx",
+          content: source,
+          savedContent: source,
+        }}
+        settings={settings}
+      />,
+    );
+    await waitFor(() => expect(getActiveEditorView()).not.toBeNull());
+
+    const view = getActiveEditorView();
+    view?.dispatch({ selection: { anchor: source.indexOf("icon-button") + 5 } });
+
+    await waitFor(() => {
+      const highlights = view?.dom.querySelectorAll(".cm-symbol-highlight");
+      expect(Array.from(highlights ?? [], (highlight) => highlight.textContent)).toEqual([
+        "icon-button",
+        "icon-button",
+      ]);
+    });
+  });
 });

@@ -96,8 +96,27 @@ const SHELL_RULES: Rule[] = [
   { kind: "function", pattern: /^\s*(?:function\s+)?([A-Za-z_][\w-]*)\s*\(\)\s*\{/ },
 ];
 
+function cssSymbols(text: string): SymbolEntry[] {
+  const out: SymbolEntry[] = [];
+  text.split("\n").forEach((line, index) => {
+    const selector = /^\s*([^{}]+)\{/.exec(line)?.[1];
+    if (!selector || line.trimStart().startsWith("/*")) return;
+    for (const match of selector.matchAll(/\.([A-Za-z_][\w-]*)/g)) {
+      const name = match[1];
+      if (!name) continue;
+      out.push({
+        name,
+        kind: "class",
+        line: index + 1,
+        column: line.indexOf(`.${name}`) + 2,
+      });
+    }
+  });
+  return out;
+}
+
 /** Rule set per `LanguageDefinition.symbols` group; Markdown is not line-based. */
-const SYMBOL_RULES: Record<Exclude<SymbolGroup, "markdown">, Rule[]> = {
+const SYMBOL_RULES: Record<Exclude<SymbolGroup, "markdown" | "css">, Rule[]> = {
   js: JS_RULES,
   python: PY_RULES,
   rust: RS_RULES,
@@ -133,6 +152,7 @@ export function extractSymbols(language: string, text: string): SymbolEntry[] {
   const group = definition?.symbols;
   if (!group) return [];
   if (group === "markdown") return markdownSymbols(text).slice(0, MAX_SYMBOLS);
+  if (group === "css") return cssSymbols(text).slice(0, MAX_SYMBOLS);
 
   const rules = SYMBOL_RULES[group];
   const hashComments = definition?.hashComments === true;

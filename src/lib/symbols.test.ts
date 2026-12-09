@@ -78,6 +78,13 @@ describe("extractSymbols", () => {
     expect(found).toContain("function:run");
   });
 
+  it("finds CSS class selectors including hyphenated names", () => {
+    expect(names("css", ".icon-button:hover, .icon-button-primary { color: red; }\n")).toEqual([
+      "class:icon-button",
+      "class:icon-button-primary",
+    ]);
+  });
+
   it("uses markdown headings as the outline", () => {
     const found = names("markdown", "# Title\n\n## Section\ntext\n### Sub\n");
     expect(found).toEqual(["heading:Title", "heading:Section", "section:Sub"]);

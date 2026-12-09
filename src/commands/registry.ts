@@ -35,7 +35,7 @@ export interface AppCommand {
 const hasProject = (state: AppStore): boolean => state.project !== null;
 const hasTab = (state: AppStore): boolean => state.activeTabId !== null;
 
-/** Identifier under the cursor, plus the line/column, in the active editor. */
+/** Token under the cursor, plus the line/column, in the active editor. */
 function symbolAtCursor(view: EditorView): { word: string; line: number; column: number } | null {
   const head = view.state.selection.main.head;
   const line = view.state.doc.lineAt(head);

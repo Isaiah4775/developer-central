@@ -52,6 +52,7 @@ export type SymbolGroup =
   | "jvm"
   | "ruby"
   | "shell"
+  | "css"
   | "markdown";
 
 /** Keyword lists in `@/editor/completions`. */
@@ -104,7 +105,7 @@ export const LANGUAGES: readonly LanguageDefinition[] = [
   },
   { id: "json", label: "JSON", extensions: ["json", "jsonc", "json5"], grammar: "json" },
   { id: "html", label: "HTML", extensions: ["html", "htm", "vue", "svelte"], grammar: "html" },
-  { id: "css", label: "CSS", extensions: ["css", "scss", "less"], grammar: "css" },
+  { id: "css", label: "CSS", extensions: ["css", "scss", "less"], grammar: "css", symbols: "css" },
   {
     id: "markdown",
     label: "Markdown",

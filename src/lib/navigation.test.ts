@@ -28,6 +28,16 @@ describe("wordAt", () => {
     expect(wordAt(text, 1, 13)).toBeNull();
     expect(wordAt(text, 9, 1)).toBeNull();
   });
+
+  it("keeps quoted values together when they contain punctuation", () => {
+    const line = 'const icon = "@/components/icon-button";';
+    expect(wordAt(line, 1, line.indexOf("icon-button") + 4)).toBe("@/components/icon-button");
+  });
+
+  it("ignores escaped quotes when finding a quoted value", () => {
+    const line = String.raw`const label = "say \"icon-button\"";`;
+    expect(wordAt(line, 1, line.indexOf("icon-button") + 3)).toBe(String.raw`say \"icon-button\"`);
+  });
 });
 
 describe("isDeclaration", () => {
@@ -68,6 +78,18 @@ describe("pickDefinition", () => {
   it("returns null when nothing declares the name", () => {
     expect(pickDefinition([hit("a.ts", 1, "loadAll();")], name, language)).toBeNull();
   });
+
+  it("finds a CSS class definition from a TypeScript string", () => {
+    const definition = pickDefinition(
+      [
+        hit("src/Button.tsx", 1, 'const name = "icon-button";'),
+        hit("src/button.css", 2, ".icon-button:hover {"),
+      ],
+      "icon-button",
+      "typescript",
+    );
+    expect(definition?.path).toBe("src/button.css");
+  });
 });
 
 describe("wordOccurrences", () => {
@@ -85,6 +107,14 @@ describe("wordOccurrences", () => {
       { from: 10, to: 12 },
     ]);
     expect(wordOccurrences("anything", "")).toEqual([]);
+  });
+
+  it("matches complete quoted values without matching larger hyphenated names", () => {
+    const text = '"icon-button" "icon-button-large" "icon-button"';
+    expect(wordOccurrences(text, "icon-button")).toEqual([
+      { from: 1, to: 12 },
+      { from: 35, to: 46 },
+    ]);
   });
 });
 
