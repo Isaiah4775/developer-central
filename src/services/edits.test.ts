@@ -78,6 +78,8 @@ beforeEach(() => {
   store.state = {
     project: { name: "demo", path: "/tmp/demo" },
     tabs: [] as EditorTab[],
+    activeTabId: null,
+    chatFullscreen: false,
     openFile,
     refreshTree,
     pushOutput,
@@ -122,6 +124,15 @@ describe("applyEdit", () => {
     expect(writeTextFile).toHaveBeenCalledWith("src/new.ts", "export {};", null);
     expect(openFile).toHaveBeenCalledWith("src/new.ts");
     expect(result.created).toBe(true);
+  });
+
+  it("can apply an edit without leaving the current chat view", async () => {
+    readTextFile.mockRejectedValue(new Error("Cannot read file"));
+    writeTextFile.mockResolvedValue(written("src/new.ts", 90));
+
+    await applyEdit({ path: "src/new.ts", content: "export {};" }, { openAfterApply: false });
+
+    expect(openFile).not.toHaveBeenCalled();
   });
 
   it("asks before overwriting a file that changed on disk", async () => {

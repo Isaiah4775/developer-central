@@ -168,10 +168,22 @@
 }
 
 .agent__narrative {
-  margin: 6px 0 0;
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-left: 2px solid var(--border-accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--bg-panel);
+  color: var(--text-secondary);
   font-size: 11px;
-  white-space: pre-wrap;
-  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.agent__narrative .ai-md__paragraph {
+  margin-bottom: 6px;
+}
+
+.agent__narrative .ai-md__paragraph:last-child {
+  margin-bottom: 0;
 }
 
 .agent__files {

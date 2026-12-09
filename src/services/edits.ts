@@ -15,10 +15,13 @@ export interface AppliedEdit {
   lines: number;
 }
 
-export async function applyEdit(proposal: {
-  path: string;
-  content: string;
-}): Promise<AppliedEdit> {
+export async function applyEdit(
+  proposal: {
+    path: string;
+    content: string;
+  },
+  options: { openAfterApply?: boolean } = {},
+): Promise<AppliedEdit> {
   if (!isDesktop) {
     throw new Error("Applying edits needs the desktop app — this browser tab has no filesystem.");
   }
@@ -60,7 +63,7 @@ export async function applyEdit(proposal: {
 
   if (openTab) {
     // The buffer now matches disk, so drop the dirty flag and force the editor
-    // to rebuild from the new text.
+    // to rebuild from the new text without changing the current view.
     useAppStore.setState((state) => ({
       tabs: state.tabs.map((tab) =>
         tab.id === openTab.id
@@ -76,7 +79,7 @@ export async function applyEdit(proposal: {
           : tab,
       ),
     }));
-  } else {
+  } else if (options.openAfterApply !== false) {
     try {
       await useAppStore.getState().openFile(written.entry.path);
     } catch (error) {

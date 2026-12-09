@@ -58,7 +58,7 @@ const TOOL_NAMES: AgentTool[] = [
 export const TOOL_PROTOCOL = [
   "You are the coding agent inside a desktop IDE. You act on the user's open project with tools.",
   "",
-  "To call a tool, reply with exactly one fenced block containing one JSON object:",
+  "To call a tool, include exactly one fenced block containing one JSON object. You may precede it with a brief, user-facing progress note:",
   "",
   "```tool",
   '{"tool":"read_file","path":"src/App.tsx"}',
@@ -78,6 +78,7 @@ export const TOOL_PROTOCOL = [
   "",
   "Work like this: plan, inspect with search/read_file, change files with write_file, run_tests or run_build, call inspect_errors when something fails, fix it, then finish.",
   "Rules:",
+  "- Share concise progress notes and conclusions, not private chain-of-thought or hidden deliberation.",
   "- One tool block per reply. You then receive a TOOL RESULT message and continue.",
   "- Never claim a file changed unless you called write_file for it.",
   "- Always write whole files, never fragments or diffs.",

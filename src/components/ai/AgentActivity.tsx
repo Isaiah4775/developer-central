@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { MarkdownView } from "@/components/ai/MarkdownView";
 import { diffHunks, diffLines, diffStats } from "@/lib/diff";
 import { isAgentBusy, useAgentStore, type AgentStatus, type AgentStep } from "@/state/agentStore";
 import { useAiStore } from "@/state/aiStore";
@@ -170,8 +171,10 @@ export function AgentActivity() {
         </ol>
       ) : null}
 
-      {busy && agent.narrative ? (
-        <pre className="agent__narrative">{agent.narrative}</pre>
+      {agent.narrative ? (
+        <div className="agent__narrative" aria-label="Agent progress">
+          <MarkdownView source={agent.narrative} live />
+        </div>
       ) : null}
 
       {applied.length > 0 ? (

@@ -214,7 +214,7 @@ async function execWrite(call: ToolCall): Promise<string> {
   }
 
   try {
-    await applyEdit({ path, content });
+    await applyEdit({ path, content }, { openAfterApply: false });
     recordChange({ path, before, after: content, applied: true });
     updateStep(step.id, {
       status: "done",
@@ -604,7 +604,10 @@ export const useAgentStore = create<AgentState>((set, get) => ({
         if (change.before === null) {
           await backend.deleteEntry(change.path);
         } else {
-          await applyEdit({ path: change.path, content: change.before });
+          await applyEdit(
+            { path: change.path, content: change.before },
+            { openAfterApply: false },
+          );
         }
       } catch (error) {
         failed.push(`${change.path}: ${backend.errorMessage(error)}`);
