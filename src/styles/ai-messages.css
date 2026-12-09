@@ -119,6 +119,14 @@
   color: var(--text-muted);
 }
 
+.ai-context__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-size: 10.5px;
+}
+
 .ai-input {
   display: flex;
   flex-direction: column;

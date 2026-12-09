@@ -6,7 +6,6 @@
  * on screen. Switching chats never interrupts a reply.
  */
 import { create } from "zustand";
-import { getActiveEditorView } from "@/editor/bridge";
 import {
   assembleContext,
   DEFAULT_CONTEXT,
@@ -76,7 +75,9 @@ export interface AiChatState {
   activeId: string | null;
   context: ContextOptions;
   projectFiles: ProjectFile[];
+  projectFilesPath: string | null;
   projectLoading: boolean;
+  projectLoadError: string | null;
 
   /** Keyed by conversation id; absent when a chat is idle. */
   runs: Record<string, ChatRun>;
@@ -88,9 +89,7 @@ export interface AiChatState {
   newChat: () => void;
   openChat: (id: string) => void;
   deleteChat: (id: string) => void;
-  toggleContext: (key: "activeFile" | "openFiles" | "project") => void;
-  captureSelection: () => void;
-  clearSelection: () => void;
+  toggleContext: (key: "openFiles") => void;
   loadProjectFiles: () => Promise<void>;
   send: (text: string) => Promise<void>;
   stop: (conversationId?: string) => Promise<void>;
@@ -99,6 +98,7 @@ export interface AiChatState {
 
 /** Every in-flight stream, keyed by conversation id. */
 const streams = new Map<string, ai.ActiveStream>();
+let projectFilesRequest: { projectPath: string; promise: Promise<void> } | null = null;
 
 function systemPromptFor(contextText: string): string {
   const settings = useAppStore.getState().settings;
@@ -111,7 +111,7 @@ function systemPromptFor(contextText: string): string {
   // when the user has allowed the assistant to propose file changes.
   if (settings.ai.allowEdits !== false) parts.push(EDIT_PROTOCOL);
   if (contextText) {
-    parts.push(`The user attached this project context:\n\n${contextText}`);
+    parts.push(`The open project context is available here:\n\n${contextText}`);
   }
   return parts.join("\n\n");
 }
@@ -265,7 +265,9 @@ export const useAiStore = create<AiChatState>((set, get) => ({
   activeId: null,
   context: DEFAULT_CONTEXT,
   projectFiles: [],
+  projectFilesPath: null,
   projectLoading: false,
+  projectLoadError: null,
 
   runs: {},
   sendError: null,
@@ -313,42 +315,45 @@ export const useAiStore = create<AiChatState>((set, get) => ({
   toggleContext(key) {
     const context = { ...get().context, [key]: !get().context[key] };
     set({ context });
-    if (key === "project" && context.project && get().projectFiles.length === 0) {
-      void get().loadProjectFiles();
-    }
-  },
-
-  captureSelection() {
-    const view = getActiveEditorView();
-    const app = useAppStore.getState();
-    const tab = app.tabs.find((item) => item.id === app.activeTabId) ?? null;
-    if (!view || !tab) return;
-    const range = view.state.selection.main;
-    if (range.empty) {
-      set((state) => ({ context: { ...state.context, selection: null } }));
-      return;
-    }
-    const text = view.state.sliceDoc(range.from, range.to);
-    set((state) => ({
-      context: { ...state.context, selection: { path: tab.path, text } },
-    }));
-  },
-
-  clearSelection() {
-    set((state) => ({ context: { ...state.context, selection: null } }));
   },
 
   async loadProjectFiles() {
     if (!backend.isDesktop) return;
-    set({ projectLoading: true });
-    try {
-      const files = await backend.projectSnapshot();
-      set({ projectFiles: files });
-    } catch {
-      set({ projectFiles: [] });
-    } finally {
-      set({ projectLoading: false });
+    const projectPath = useAppStore.getState().project?.path ?? "";
+    if (projectFilesRequest?.projectPath === projectPath) {
+      await projectFilesRequest.promise;
+      return;
     }
+    set({
+      projectLoading: true,
+      projectFiles: [],
+      projectFilesPath: projectPath,
+      projectLoadError: null,
+    });
+    const request = { projectPath, promise: Promise.resolve() };
+    projectFilesRequest = request;
+    request.promise = (async () => {
+      try {
+        const files = await backend.projectSnapshot();
+        if ((useAppStore.getState().project?.path ?? "") === projectPath) {
+          set({ projectFiles: files, projectFilesPath: projectPath, projectLoadError: null });
+        }
+      } catch (error) {
+        if ((useAppStore.getState().project?.path ?? "") === projectPath) {
+          set({
+            projectFiles: [],
+            projectFilesPath: projectPath,
+            projectLoadError: backend.errorMessage(error),
+          });
+        }
+      } finally {
+        if (projectFilesRequest === request) {
+          projectFilesRequest = null;
+          set({ projectLoading: false });
+        }
+      }
+    })();
+    await request.promise;
   },
 
   async send(text) {
@@ -372,13 +377,21 @@ export const useAiStore = create<AiChatState>((set, get) => ({
       return;
     }
 
-    const app = useAppStore.getState();
+    let app = useAppStore.getState();
+    if (app.project && (get().projectLoading || get().projectFilesPath !== app.project.path)) {
+      await get().loadProjectFiles();
+      app = useAppStore.getState();
+    }
+    if (app.project && get().projectLoadError) {
+      set({ sendError: `Could not load the open project context: ${get().projectLoadError}` });
+      return;
+    }
     const activeTab = app.tabs.find((item) => item.id === app.activeTabId) ?? null;
     const built = assembleContext(
       { ...get().context, query: content },
       app.tabs,
       activeTab,
-      get().projectFiles,
+      app.project ? get().projectFiles : [],
     );
 
     const userMessage: ChatMessage = {

@@ -30,6 +30,7 @@ export interface ContentHit {
 
 export interface Problem {
   severity: "error" | "warning" | "info";
+  code?: string | null;
   path: string | null;
   line: number | null;
   column: number | null;

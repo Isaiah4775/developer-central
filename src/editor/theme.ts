@@ -48,6 +48,11 @@ const chrome = EditorView.theme(
     ".cm-activeLine": { backgroundColor: "var(--active-line)" },
     ".cm-foldGutter .cm-gutterElement": { color: "var(--gutter-fg)" },
     ".cm-selectionMatch": { backgroundColor: "var(--selection-match)" },
+    ".cm-symbol-highlight": {
+      backgroundColor: "var(--selection-match)",
+      borderRadius: "2px",
+      boxShadow: "0 0 0 1px var(--selection-match)",
+    },
     ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": {
       backgroundColor: "var(--bracket-match)",
       outline: "none",

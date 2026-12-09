@@ -5,7 +5,7 @@
  * missing a symbol to inventing one).
  */
 
-import { languageDefinition, type SymbolGroup } from "@/lib/languages";
+import { detectLanguage, languageDefinition, type SymbolGroup } from "@/lib/languages";
 
 export type SymbolKind =
   | "function"
@@ -27,6 +27,16 @@ export interface SymbolEntry {
   line: number;
   /** 1-based column of the name. */
   column: number;
+}
+
+export interface WorkspaceFile {
+  path: string;
+  content: string;
+  language?: string;
+}
+
+export interface WorkspaceSymbol extends SymbolEntry {
+  path: string;
 }
 
 const MAX_SYMBOLS = 500;
@@ -163,6 +173,42 @@ export function extractSymbols(language: string, text: string): SymbolEntry[] {
   }
 
   return out;
+}
+
+/** Parse declarations from every known source file into a name-indexed map. */
+export function indexWorkspaceSymbols(
+  files: WorkspaceFile[],
+  overrides: WorkspaceFile[] = [],
+): Map<string, WorkspaceSymbol[]> {
+  const contents = new Map(files.map((file) => [file.path, file]));
+  for (const file of overrides) contents.set(file.path, file);
+
+  const index = new Map<string, WorkspaceSymbol[]>();
+  for (const file of contents.values()) {
+    const language = file.language ?? detectLanguage(file.path, file.content);
+    for (const symbol of extractSymbols(language, file.content)) {
+      const entries = index.get(symbol.name) ?? [];
+      entries.push({ ...symbol, path: file.path });
+      index.set(symbol.name, entries);
+    }
+  }
+  return index;
+}
+
+/** Prefer a declaration in the current file, then the shallowest path. */
+export function findWorkspaceSymbol(
+  index: Map<string, WorkspaceSymbol[]>,
+  name: string,
+  currentPath?: string,
+): WorkspaceSymbol | null {
+  const candidates = index.get(name);
+  if (!candidates?.length) return null;
+  return [...candidates].sort((a, b) => {
+    const current = Number(b.path === currentPath) - Number(a.path === currentPath);
+    if (current) return current;
+    const depth = a.path.split("/").length - b.path.split("/").length;
+    return depth || a.line - b.line;
+  })[0] ?? null;
 }
 
 /** Case-insensitive fuzzy filter for go-to-symbol queries. */

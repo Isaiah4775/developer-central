@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { extractSymbols, filterSymbols } from "./symbols";
+import {
+  extractSymbols,
+  filterSymbols,
+  findWorkspaceSymbol,
+  indexWorkspaceSymbols,
+} from "./symbols";
 
 const names = (language: string, source: string) =>
   extractSymbols(language, source).map((symbol) => `${symbol.kind}:${symbol.name}`);
@@ -20,6 +25,35 @@ describe("extractSymbols", () => {
     expect(found).toContain("const:helper");
     expect(found).toContain("class:Store");
     expect(found).toContain("function:load");
+  });
+
+  describe("workspace symbol index", () => {
+    it("finds declarations across files and respects open-file overrides", () => {
+      const files = [
+        { path: "src/implementation.ts", content: "export function renderPage() {}" },
+        { path: "src/use.ts", content: "renderPage();" },
+        { path: "src/model.py", content: "class Account:\n    pass" },
+      ];
+      const index = indexWorkspaceSymbols(files);
+      expect(findWorkspaceSymbol(index, "renderPage", "src/use.ts")).toMatchObject({
+        path: "src/implementation.ts",
+        line: 1,
+        kind: "function",
+      });
+      expect(findWorkspaceSymbol(index, "Account")).toMatchObject({
+        path: "src/model.py",
+        kind: "class",
+      });
+
+      const updated = indexWorkspaceSymbols(files, [
+        {
+          path: "src/implementation.ts",
+          language: "typescript",
+          content: "\nexport function renderPage() {}",
+        },
+      ]);
+      expect(findWorkspaceSymbol(updated, "renderPage")?.line).toBe(2);
+    });
   });
 
   it("finds Rust items including impl blocks", () => {

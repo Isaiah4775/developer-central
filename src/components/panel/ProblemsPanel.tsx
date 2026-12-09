@@ -56,7 +56,10 @@ export function ProblemsPanel() {
               onClick={() => problem.path && void openFile(problem.path)}
             >
               <span className="problem__severity">{problem.severity}</span>
-              <span className="problem__message">{problem.message}</span>
+              <span className="problem__message">
+                {problem.code ? <code className="problem__code">{problem.code}</code> : null}
+                <span className="problem__message-text">{problem.message}</span>
+              </span>
               <span className="problem__location">
                 {problem.path ?? problem.source}
                 {problem.line ? `:${problem.line}${problem.column ? `:${problem.column}` : ""}` : ""}

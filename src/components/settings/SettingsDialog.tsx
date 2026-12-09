@@ -775,10 +775,10 @@ export function SettingsDialog() {
               </Row>
             </div>
             <p className="settings__note">
-              Diagnostics and hover messages come from the project's configured
-              typecheck/lint command. There is no language server, so completion
-              is document-local (words already in the file) rather than
-              type-aware.
+              Diagnostics come from the project's configured typecheck/lint
+              command. Hover definitions and symbol highlights are indexed
+              across project files; completion remains document-local because
+              there is no language server.
             </p>
           </>
         );
@@ -1044,34 +1044,38 @@ export function SettingsDialog() {
                   <label className="field__label" htmlFor="ai-input-price">
                     USD per 1M tokens
                   </label>
-                  <div className="row">
-                    <input
-                      id="ai-input-price"
-                      className="input"
-                      type="number"
-                      min={0}
-                      step={0.01}
-                      aria-label="Input price"
-                      value={active?.inputPrice ?? 0}
-                      onChange={(event) =>
-                        setProvider({ inputPrice: Math.max(0, Number(event.target.value) || 0) })
-                      }
-                      disabled={!active}
-                    />
-                    <input
-                      className="input"
-                      type="number"
-                      min={0}
-                      step={0.01}
-                      aria-label="Output price"
-                      value={active?.outputPrice ?? 0}
-                      onChange={(event) =>
-                        setProvider({ outputPrice: Math.max(0, Number(event.target.value) || 0) })
-                      }
-                      disabled={!active}
-                    />
+                  <div className="field-grid">
+                    <div className="field">
+                      <label className="field__label" htmlFor="ai-input-price">Input</label>
+                      <input
+                        id="ai-input-price"
+                        className="input"
+                        type="number"
+                        min={0}
+                        step={0.01}
+                        value={active?.inputPrice ?? 0}
+                        onChange={(event) =>
+                          setProvider({ inputPrice: Math.max(0, Number(event.target.value) || 0) })
+                        }
+                        disabled={!active}
+                      />
+                    </div>
+                    <div className="field">
+                      <label className="field__label" htmlFor="ai-output-price">Output</label>
+                      <input
+                        id="ai-output-price"
+                        className="input"
+                        type="number"
+                        min={0}
+                        step={0.01}
+                        value={active?.outputPrice ?? 0}
+                        onChange={(event) =>
+                          setProvider({ outputPrice: Math.max(0, Number(event.target.value) || 0) })
+                        }
+                        disabled={!active}
+                      />
+                    </div>
                   </div>
-                  <span className="field__hint">Input on the left, output on the right.</span>
                 </div>
               </div>
               <div className="field">

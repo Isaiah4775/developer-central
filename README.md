@@ -15,7 +15,8 @@ one interface.
   autocomplete, bracket/tag closing, multi-cursor, folding, search/replace,
   problems squiggles from your project's typecheck, outline panel, go to
   symbol/definition, rename in file, hover diagnostics, minimap, optional Vim
-  keybindings, and format document / format on save.
+  keybindings, cross-file declaration hovers and symbol highlighting, and
+  format document / format on save.
 - **Terminal:** native shell execution with project-relative working directories,
   command history, shell syntax, stdin, and process control.
 - **AI:** streaming chat, multiple providers, usage and cost tracking, file/project
@@ -176,8 +177,8 @@ without overwriting existing data.
   - *Rename symbol* renames whole-word occurrences **in the open file only**,
     by design: a project-wide text rename without a parser would rewrite
     strings and comments in other files;
-  - *Hover* shows the closest diagnostic and, failing that, whether the
-    identifier is declared on that line and how often it occurs.
+  - *Hover* shows the closest diagnostic and project-indexed declarations;
+    symbol resolution is based on declaration patterns, not type information.
 
   Diagnostics (Problems) and the editor's lint squiggles/gutter/`F8` run the
   project's configured typecheck/lint/compiler command on demand and after
@@ -190,8 +191,10 @@ without overwriting existing data.
 - **Terminal:** commands run as one-shot shell spawns (not a PTY), with a
   120 s timeout (`DCC_COMMAND_TIMEOUT_SECS`, clamped to 5–3600 s) and no
   streamed output. Interactive programs that need a TTY will not work well.
-- **AI context:** project context uses keyword (lexical) ranking against your
-  prompt, not embedding/codebase-index search, and is capped at 48,000 chars.
+- **AI context:** the open project is always available to chat and agent
+  requests. Files are keyword-ranked against your prompt (not embedding/codebase
+  search) within a 48,000-character context budget; project tools can inspect
+  files omitted by that budget.
   Provider prices/costs are manually configured and should be kept current.
 - **Integrations:** Figma validates the token and links the file browser only
   (the Figma API cannot enumerate your files). Git/GitHub shell out to

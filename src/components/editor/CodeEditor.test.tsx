@@ -61,4 +61,29 @@ describe("CodeEditor", () => {
     await waitFor(() => expect(container.querySelector(".cm-editor")).toBeTruthy());
     expect(getActiveEditorView()?.state.doc.toString()).toContain("return a + b");
   });
+
+  it("highlights occurrences of the identifier under the cursor", async () => {
+    const source = "const marker = 1;\nconsole.log(marker);";
+    render(
+      <CodeEditor
+        tab={{
+          ...tab,
+          id: "src/lib/highlight.ts",
+          path: "src/lib/highlight.ts",
+          title: "highlight.ts",
+          content: source,
+          savedContent: source,
+        }}
+        settings={settings}
+      />,
+    );
+    await waitFor(() => expect(getActiveEditorView()).not.toBeNull());
+
+    const view = getActiveEditorView();
+    view?.dispatch({ selection: { anchor: source.indexOf("marker") } });
+
+    await waitFor(() => {
+      expect(view?.dom.querySelectorAll(".cm-symbol-highlight")).toHaveLength(2);
+    });
+  });
 });

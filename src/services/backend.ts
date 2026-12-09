@@ -122,7 +122,7 @@ export async function formatFile(path: string, content: string, language: string
   return invoke<string>("format_file", { path, content, language });
 }
 
-/** Bounded text snapshot of the project, used for "attach whole project" context. */
+/** Bounded text snapshot of the open project, included in AI and agent context. */
 export async function projectSnapshot(): Promise<{ path: string; content: string }[]> {
   assertDesktop();
   return invoke<{ path: string; content: string }[]>("project_snapshot");

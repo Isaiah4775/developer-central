@@ -19,6 +19,7 @@ import * as backend from "@/services/backend";
 import * as ai from "@/services/ai";
 import { describeCommand, detectCommand, runAgentCommand } from "@/services/agent";
 import { applyEdit } from "@/services/edits";
+import { assembleContext, DEFAULT_CONTEXT } from "@/lib/ai/context";
 import { confirmDialog } from "@/state/dialogs";
 import { resolveAgentProvider, useAiStore } from "@/state/aiStore";
 import { useAppStore } from "@/state/store";
@@ -452,12 +453,37 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       return;
     }
 
+    const projectPath = app.project.path;
+    await useAiStore.getState().loadProjectFiles();
+    const currentApp = useAppStore.getState();
+    if (currentApp.project?.path !== projectPath) {
+      set({ status: "failed", error: "The open project changed before the agent could start." });
+      return;
+    }
+    const activeTab = currentApp.tabs.find((tab) => tab.id === currentApp.activeTabId) ?? null;
+    const projectContext = assembleContext(
+      { ...DEFAULT_CONTEXT, openFiles: true, query: trimmed },
+      currentApp.tabs,
+      activeTab,
+      useAiStore.getState().projectFiles,
+    );
+
     set({
       status: "thinking",
       provider: { label: provider.label, model: provider.model },
     });
 
-    const system = [settings.ai.systemPrompt.trim(), TOOL_PROTOCOL]
+    const projectContextPrompt = [
+      "The open project is always in scope. Use the supplied project context and inspect additional files with search, list_dir, and read_file as needed.",
+      projectContext.truncated ? "The supplied context is truncated; use project tools to inspect omitted files." : "",
+      useAiStore.getState().projectLoadError
+        ? `The project snapshot could not be loaded: ${useAiStore.getState().projectLoadError}. Inspect files with project tools.`
+        : "",
+      projectContext.text,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const system = [settings.ai.systemPrompt.trim(), projectContextPrompt, TOOL_PROTOCOL]
       .filter(Boolean)
       .join("\n\n");
     const messages: ChatMessage[] = [message("user", trimmed)];

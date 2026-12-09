@@ -6,6 +6,7 @@ use std::process::Command;
 #[serde(rename_all = "camelCase")]
 pub struct Problem {
     pub severity: String,
+    pub code: Option<String>,
     pub path: Option<String>,
     pub line: Option<u32>,
     pub column: Option<u32>,
@@ -50,6 +51,24 @@ fn parse_location(raw: &str) -> (Option<String>, Option<u32>, Option<u32>, Strin
     (Some(path), line, column, message)
 }
 
+fn diagnostic_code(message: &str) -> Option<String> {
+    message
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .find(|token| {
+            let letters = token
+                .chars()
+                .take_while(|character| character.is_ascii_uppercase())
+                .count();
+            let digits = token.chars().skip(letters).count();
+            (1..=4).contains(&letters)
+                && digits >= 2
+                && token
+                    .chars()
+                    .all(|character| character.is_ascii_uppercase() || character.is_ascii_digit())
+        })
+        .map(str::to_string)
+}
+
 fn parse_output(output: &str, source: &str, code: i32) -> Vec<Problem> {
     let mut problems = Vec::new();
     for line in output
@@ -66,8 +85,10 @@ fn parse_output(output: &str, source: &str, code: i32) -> Vec<Problem> {
         } else {
             (None, None, None, line.to_string())
         };
+        let diagnostic_code = diagnostic_code(&message);
         problems.push(Problem {
             severity: if is_error { "error" } else { "warning" }.into(),
+            code: diagnostic_code,
             path,
             line: line_number,
             column,
@@ -109,6 +130,7 @@ pub fn diagnose(root: &Path) -> Vec<Problem> {
     } else {
         return vec![Problem {
             severity: "info".into(),
+            code: None,
             path: None,
             line: None,
             column: None,
@@ -133,5 +155,12 @@ mod tests {
         assert_eq!(problems[0].path.as_deref(), Some("src/main.ts"));
         assert_eq!(problems[0].line, Some(4));
         assert_eq!(problems[0].column, Some(8));
+        assert_eq!(problems[0].code.as_deref(), Some("TS2322"));
+    }
+
+    #[test]
+    fn parses_rust_error_codes() {
+        let problems = parse_output("error[E0308]: mismatched types", "Rust", 1);
+        assert_eq!(problems[0].code.as_deref(), Some("E0308"));
     }
 }

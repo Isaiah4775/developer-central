@@ -50,6 +50,13 @@ describe("buildLintDiagnostics", () => {
     expect(info.severity).toBe("info");
   });
 
+  it("includes the diagnostic code in the hover message", () => {
+    const [diagnostic] = buildLintDiagnostics(DOC, "src/main.ts", [
+      problem({ code: "TS2322", message: "Type is not assignable" }),
+    ]);
+    expect(diagnostic.message).toBe("TS2322: Type is not assignable");
+  });
+
   it("matches absolute compiler paths by suffix", () => {
     const diagnostics = buildLintDiagnostics(DOC, "src/main.ts", [
       problem({ path: "/Users/dev/proj/src/main.ts" }),

@@ -28,8 +28,8 @@ const options = (patch: Partial<ContextOptions> = {}): ContextOptions => ({
 });
 
 describe("assembleContext", () => {
-  it("returns nothing when no source is attached", () => {
-    const built = assembleContext(options({ activeFile: false }), [], null, []);
+  it("returns nothing when no project files or buffers are open", () => {
+    const built = assembleContext(options(), [], null, []);
     expect(built.text).toBe("");
     expect(built.attachments).toEqual([]);
     expect(describeContext(built)).toBe("No context");
@@ -43,16 +43,17 @@ describe("assembleContext", () => {
     expect(built.attachments[0]).toMatchObject({ kind: "file", path: "src/app.ts" });
   });
 
-  it("puts the selection first and never duplicates it", () => {
-    const file = tab("src/app.ts", "alpha beta");
-    const built = assembleContext(
-      options({ selection: { path: "src/app.ts", text: "alpha" } }),
-      [file],
-      file,
-      [],
-    );
-    expect(built.attachments.map((item) => item.kind)).toEqual(["selection", "file"]);
-    expect(built.text.indexOf("alpha")).toBeLessThan(built.text.indexOf("</file>"));
+  it("always includes the active buffer and whole project snapshot", () => {
+    const file = tab("src/app.ts", "unsaved code");
+    const projectFiles = [
+      { path: "src/app.ts", content: "saved code" },
+      { path: "src/util.ts", content: "shared helper" },
+    ];
+    const built = assembleContext(options(), [file], file, projectFiles);
+    expect(built.attachments.map((item) => item.kind)).toEqual(["file", "project"]);
+    expect(built.text).toContain("unsaved code");
+    expect(built.text).toContain("shared helper");
+    expect(built.text).not.toContain(">\nsaved code\n</file>");
   });
 
   it("includes other open tabs only when asked", () => {
@@ -62,6 +63,22 @@ describe("assembleContext", () => {
     expect(
       assembleContext(options({ openFiles: true }), [active, other], active, []).attachments,
     ).toHaveLength(2);
+  });
+
+  it("prioritizes project files over additional open tabs within the budget", () => {
+      const projectFiles = Array.from({ length: 5 }, (_, index) => ({
+        path: `src/project-${index}.ts`,
+        content: "p".repeat(12_000),
+      }));
+      const otherTab = tab("src/other.ts", "o".repeat(12_000));
+      const built = assembleContext(
+        options({ openFiles: true }),
+        [otherTab],
+        null,
+        projectFiles,
+      );
+      expect(built.attachments[0].kind).toBe("project");
+      expect(built.attachments.some((attachment) => attachment.path === otherTab.path)).toBe(false);
   });
 
   it("clips very large files and reports truncation", () => {

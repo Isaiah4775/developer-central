@@ -40,7 +40,7 @@ export function buildLintDiagnostics(
           : problem.severity === "warning"
             ? "warning"
             : "info",
-      message: problem.message,
+      message: problem.code ? `${problem.code}: ${problem.message}` : problem.message,
       source: problem.source,
     });
   }

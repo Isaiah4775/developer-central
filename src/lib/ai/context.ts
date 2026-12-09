@@ -1,12 +1,9 @@
 import { estimateTokens } from "./cost";
 import type { ContextAttachment, EditorTab } from "@/types";
 
-/** What the user chose to attach, plus a one-shot selection snapshot. */
+/** Optional context preference; active buffers and the project are automatic. */
 export interface ContextOptions {
-  activeFile: boolean;
   openFiles: boolean;
-  project: boolean;
-  selection: { path: string; text: string } | null;
   /** The user's latest message, used to rank project files (keyword relevance). */
   query?: string | null;
 }
@@ -83,10 +80,7 @@ export function rankProjectFiles(query: string | null | undefined, files: Projec
 }
 
 export const DEFAULT_CONTEXT: ContextOptions = {
-  activeFile: true,
   openFiles: false,
-  project: false,
-  selection: null,
 };
 
 /** Wrap each source so the model can see where a snippet came from. */
@@ -128,30 +122,20 @@ export function assembleContext(
     used += text.length;
   };
 
-  if (options.selection) {
-    add(
-      `${options.selection.path}#selection`,
-      options.selection.text,
-      "selection",
-      "Selected code",
-    );
+  if (activeTab) {
+    add(activeTab.path, activeTab.content, "file", activeTab.title);
   }
 
-  if (options.activeFile && activeTab) {
-    add(activeTab.path, activeTab.content, "file", activeTab.title);
+  // The full snapshot is always available; relevance ranking prioritizes files
+  // within the existing context budget.
+  for (const file of rankProjectFiles(options.query, projectFiles)) {
+    add(file.path, file.content, "project", file.path);
   }
 
   if (options.openFiles) {
     for (const tab of tabs) {
       if (tab.path === activeTab?.path) continue;
       add(tab.path, tab.content, "file", tab.title);
-    }
-  }
-
-  if (options.project) {
-    // Rank by the user's query first so the budget keeps the best files.
-    for (const file of rankProjectFiles(options.query, projectFiles)) {
-      add(file.path, file.content, "project", file.path);
     }
   }
 

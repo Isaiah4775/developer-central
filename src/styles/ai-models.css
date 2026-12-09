@@ -58,8 +58,23 @@
 
 .field-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.field-grid .field {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.field-grid .input {
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* --------------------------- model picker -------------------------------- */

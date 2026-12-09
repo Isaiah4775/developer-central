@@ -10,6 +10,7 @@ import type { AiProviderConfig, Settings } from "@/types";
 const fixture = vi.hoisted(() => ({
   settings: null as unknown as Settings,
   toast: vi.fn(),
+  project: null as { name: string; path: string } | null,
 }));
 
 vi.mock("@/editor/bridge", () => ({ getActiveEditorView: () => null }));
@@ -17,7 +18,9 @@ vi.mock("@/editor/bridge", () => ({ getActiveEditorView: () => null }));
 vi.mock("@/services/backend", () => ({
   isDesktop: true,
   errorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)),
-  projectSnapshot: vi.fn(async () => []),
+  projectSnapshot: vi.fn(async () => [
+    { path: "src/lib.ts", content: "export const shared = true;" },
+  ]),
 }));
 
 vi.mock("@/services/ai", () => ({
@@ -33,6 +36,7 @@ vi.mock("@/state/store", () => ({
   useAppStore: {
     getState: () => ({
       settings: fixture.settings,
+      project: fixture.project,
       tabs: [],
       activeTabId: null,
       toast: fixture.toast,
@@ -41,6 +45,7 @@ vi.mock("@/state/store", () => ({
 }));
 
 import * as aiService from "@/services/ai";
+import * as backendService from "@/services/backend";
 import { useAiStore } from "./aiStore";
 
 const provider = (patch: Partial<AiProviderConfig> = {}): AiProviderConfig => ({
@@ -119,7 +124,9 @@ const resetStore = (): void => {
     runs: {},
     sendError: null,
     projectFiles: [],
+    projectFilesPath: null,
     projectLoading: false,
+    projectLoadError: null,
     usage: {
       session: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 },
       total: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 },
@@ -135,12 +142,39 @@ beforeEach(() => {
     value: storage(),
   });
   fixture.settings = makeSettings();
+  fixture.project = null;
   fixture.toast.mockClear();
   startStream.mockClear();
+  vi.mocked(backendService.projectSnapshot).mockReset();
+  vi.mocked(backendService.projectSnapshot).mockResolvedValue([
+    { path: "src/lib.ts", content: "export const shared = true;" },
+  ]);
   resetStore();
 });
 
 describe("sending a message", () => {
+  it("always attaches the open project snapshot", async () => {
+    fixture.project = { name: "demo", path: "/demo" };
+    await useAiStore.getState().send("explain the project");
+
+    expect(useAiStore.getState().projectFilesPath).toBe("/demo");
+    expect(useAiStore.getState().conversations[0].messages[0].attachments).toContainEqual(
+      expect.objectContaining({ path: "src/lib.ts", kind: "project" }),
+    );
+  });
+
+  it("does not send a project request without its project context", async () => {
+    fixture.project = { name: "demo", path: "/demo" };
+    vi.mocked(backendService.projectSnapshot).mockRejectedValueOnce(
+      new Error("Cannot read project"),
+    );
+    await useAiStore.getState().send("explain the project");
+
+    expect(startStream).not.toHaveBeenCalled();
+    expect(useAiStore.getState().sendError).toContain("Could not load the open project context");
+    expect(useAiStore.getState().sendError).toContain("Cannot read project");
+  });
+
   it("creates a conversation and starts a stream on the selected model", async () => {
     await useAiStore.getState().send("  explain this  ");
 
@@ -399,10 +433,8 @@ describe("conversations", () => {
 });
 
 describe("context toggles", () => {
-  it("flips each source independently", () => {
-    const before = useAiStore.getState().context;
+  it("toggles inclusion of other open tabs", () => {
     useAiStore.getState().toggleContext("openFiles");
-    expect(useAiStore.getState().context.openFiles).toBe(!before.openFiles);
-    expect(useAiStore.getState().context.activeFile).toBe(before.activeFile);
+    expect(useAiStore.getState().context.openFiles).toBe(true);
   });
 });

@@ -370,11 +370,25 @@
   color: var(--accent);
 }
 
-.problem__message,
+.problem__message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.problem__message-text,
 .problem__location {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.problem__code {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .git-success {

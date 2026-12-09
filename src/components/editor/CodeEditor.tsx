@@ -1,7 +1,10 @@
-import { useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   EditorView,
+  Decoration,
+  ViewPlugin,
+  type ViewUpdate,
   crosshairCursor,
   drawSelection,
   dropCursor,
@@ -36,9 +39,16 @@ import { editorTheme } from "@/editor/theme";
 import { languageExtension } from "@/editor/languageExtensions";
 import { buildLintDiagnostics } from "@/editor/editorDiagnostics";
 import { isDeclaration, wordAt, wordOccurrences } from "@/lib/navigation";
+import {
+  findWorkspaceSymbol,
+  extractSymbols,
+  indexWorkspaceSymbols,
+  type WorkspaceSymbol,
+} from "@/lib/symbols";
 import { completionSources } from "@/editor/completions";
 import { goToDefinition } from "@/commands/registry";
 import { useAppStore } from "@/state/store";
+import { useAiStore } from "@/state/aiStore";
 import * as backend from "@/services/backend";
 import type { EditorTab, Settings } from "@/types";
 
@@ -97,7 +107,11 @@ function applyLayout(view: EditorView, settings: Settings): void {
  * often it occurs in this file. With no language server there is no type
  * information to show, so it never pretends to have any.
  */
-function editorHover(language: string): Extension {
+function editorHover(
+  language: string,
+  path: string,
+  workspaceSymbols: { readonly current: Map<string, WorkspaceSymbol[]> },
+): Extension {
   return hoverTooltip((view, pos) => {
     const lines: string[] = [];
 
@@ -113,10 +127,23 @@ function editorHover(language: string): Extension {
     const word = wordAt(line.text, 1, pos - line.from + 1);
     if (word) {
       const total = wordOccurrences(view.state.doc.toString(), word).length;
-      const declaration = isDeclaration(language, line.text, word)
-        ? "declared here"
-        : `${total} occurrence${total === 1 ? "" : "s"} in this file`;
-      lines.push(`${word} — ${declaration}`);
+      if (isDeclaration(language, line.text, word)) {
+        lines.push(`${word} — declaration in ${path}:${line.number}`);
+      } else {
+        const localDefinition = extractSymbols(language, view.state.doc.toString()).find(
+          (symbol) => symbol.name === word,
+        );
+        const definition = localDefinition
+          ? { ...localDefinition, path }
+          : findWorkspaceSymbol(workspaceSymbols.current, word, path);
+        if (definition) {
+          lines.push(
+            `${word} — ${definition.kind} in ${definition.path}:${definition.line}`,
+          );
+        } else {
+          lines.push(`${word} — ${total} occurrence${total === 1 ? "" : "s"} in this file`);
+        }
+      }
     }
 
     if (lines.length === 0) return null;
@@ -133,7 +160,40 @@ function editorHover(language: string): Extension {
   });
 }
 
-function extensionsFor(tab: EditorTab, settings: Settings): Extension[] {
+const symbolHighlight = ViewPlugin.fromClass(
+  class {
+    decorations = Decoration.none;
+
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.selectionSet) {
+        this.decorations = this.build(update.view);
+      }
+    }
+
+    build(view: EditorView) {
+      const { head } = view.state.selection.main;
+      const line = view.state.doc.lineAt(head);
+      const word = wordAt(line.text, 1, head - line.from + 1);
+      if (!word) return Decoration.none;
+      return Decoration.set(
+        wordOccurrences(view.state.doc.toString(), word).map(({ from, to }) =>
+          Decoration.mark({ class: "cm-symbol-highlight" }).range(from, to),
+        ),
+      );
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
+function extensionsFor(
+  tab: EditorTab,
+  settings: Settings,
+  workspaceSymbols: { readonly current: Map<string, WorkspaceSymbol[]> },
+): Extension[] {
   const language = languageExtension(tab.language);
 
   return [
@@ -151,7 +211,8 @@ function extensionsFor(tab: EditorTab, settings: Settings): Extension[] {
     scrollPastEnd(),
     autocompletion({ maxRenderedOptions: 8, override: completionSources(tab.language) }),
     closeBrackets(),
-    editorHover(tab.language),
+    editorHover(tab.language, tab.path, workspaceSymbols),
+    symbolHighlight,
     highlightActiveLine(),
     highlightSelectionMatches(),
     EditorState.allowMultipleSelections.of(true),
@@ -197,8 +258,15 @@ function extensionsFor(tab: EditorTab, settings: Settings): Extension[] {
   ];
 }
 
-function createState(tab: EditorTab, settings: Settings): EditorState {
-  return EditorState.create({ doc: tab.content, extensions: extensionsFor(tab, settings) });
+function createState(
+  tab: EditorTab,
+  settings: Settings,
+  workspaceSymbols: { readonly current: Map<string, WorkspaceSymbol[]> },
+): EditorState {
+  return EditorState.create({
+    doc: tab.content,
+    extensions: extensionsFor(tab, settings, workspaceSymbols),
+  });
 }
 
 function cursorAt(state: EditorState): { line: number; column: number } {
@@ -299,6 +367,26 @@ export function CodeEditor({ tab, settings }: CodeEditorProps) {
   const latestTab = useRef(tab);
   latestTab.current = tab;
   const minimapEnabled = settings.editor.minimap;
+  const project = useAppStore((state) => state.project);
+  const projectFiles = useAiStore((state) => state.projectFiles);
+  const loadProjectFiles = useAiStore((state) => state.loadProjectFiles);
+  const loadedProject = useRef<string | null>(null);
+  const workspaceSymbols = useMemo(
+    () => indexWorkspaceSymbols(projectFiles),
+    [projectFiles],
+  );
+  const workspaceSymbolsRef = useRef(workspaceSymbols);
+  workspaceSymbolsRef.current = workspaceSymbols;
+
+  useEffect(() => {
+    if (!project) {
+      loadedProject.current = null;
+      return;
+    }
+    if (loadedProject.current === project.path) return;
+    loadedProject.current = project.path;
+    void loadProjectFiles();
+  }, [project, loadProjectFiles]);
 
   const paintMinimap = () => {
     const view = viewRef.current;
@@ -323,7 +411,7 @@ export function CodeEditor({ tab, settings }: CodeEditorProps) {
     const initial = latestTab.current;
     let state = editorStateCache.get(initial.id);
     if (!state) {
-      state = createState(initial, settingsRef.current);
+      state = createState(initial, settingsRef.current, workspaceSymbolsRef);
       editorStateCache.set(initial.id, state);
     }
 
@@ -362,7 +450,7 @@ export function CodeEditor({ tab, settings }: CodeEditorProps) {
     if (cached) {
       view.setState(cached);
     } else {
-      const created = createState(latestTab.current, settingsRef.current);
+      const created = createState(latestTab.current, settingsRef.current, workspaceSymbolsRef);
       editorStateCache.set(tab.id, created);
       view.setState(created);
     }
@@ -416,7 +504,7 @@ export function CodeEditor({ tab, settings }: CodeEditorProps) {
     const view = viewRef.current;
     if (!view) return;
 
-    const created = createState(latestTab.current, settingsRef.current);
+    const created = createState(latestTab.current, settingsRef.current, workspaceSymbolsRef);
     editorStateCache.set(tab.id, created);
     view.setState(created);
     reportCursor(view.state);

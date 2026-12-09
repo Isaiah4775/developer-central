@@ -11,12 +11,6 @@ import { UsageDashboard } from "@/components/ai/UsageDashboard";
 import { useAppStore } from "@/state/store";
 import type { ChatMessage } from "@/types";
 
-const CONTEXT_TOGGLES: { key: "activeFile" | "openFiles" | "project"; label: string }[] = [
-  { key: "activeFile", label: "Active file" },
-  { key: "openFiles", label: "Open tabs" },
-  { key: "project", label: "Whole project" },
-];
-
 /** One completed turn. User text stays literal; assistant text is Markdown. */
 function Message({
   message,
@@ -118,6 +112,7 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
   const [historyOpen, setHistoryOpen] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
+  const requestedProject = useRef<string | null>(null);
 
   const enabledProviders = providers.filter((item) => item.enabled);
   const defaultTarget = resolveProvider(providers, activeProviderId);
@@ -136,16 +131,32 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
   const messages = conversation?.messages ?? [];
   const sessionCost = costOf(ai.usage.total, defaultTarget);
 
-  // "Whole project" reads the tree lazily, the first time it is attached.
-  const projectAttached = ai.context.project !== false;
-  const fileCount = ai.projectFiles.length;
+  // Load the project snapshot whenever a project is open; it is always part of
+  // chat and agent context.
   const projectLoading = ai.projectLoading;
+  const projectFilesPath = ai.projectFilesPath;
   const loadProjectFiles = ai.loadProjectFiles;
   useEffect(() => {
-    if (projectAttached && project && fileCount === 0 && !projectLoading) {
+    if (!project) {
+      requestedProject.current = null;
+      if (projectFilesPath !== null || ai.projectFiles.length > 0) {
+        useAiStore.setState({
+          projectFiles: [],
+          projectFilesPath: null,
+          projectLoadError: null,
+        });
+      }
+      return;
+    }
+    if (projectFilesPath === project.path) {
+      requestedProject.current = project.path;
+      return;
+    }
+    if (requestedProject.current !== project.path && !projectLoading) {
+      requestedProject.current = project.path;
       void loadProjectFiles();
     }
-  }, [projectAttached, project, fileCount, projectLoading, loadProjectFiles]);
+  }, [project, projectLoading, projectFilesPath, ai.projectFiles.length, loadProjectFiles]);
 
   // A finished run belongs to its chat; switching chats should not carry its
   // task and steps into the next conversation.
@@ -324,8 +335,8 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
               <p>
                 {defaultTarget
                   ? allowEdits
-                    ? "Attach context below, then ask a question — or ask for a change and review the diff before it touches disk."
-                    : "Attach context below, then ask a question. Replies stream from the selected model."
+                    ? "The open project is always in context. Ask a question or request a change, then review the diff before it touches disk."
+                    : "The open project is always in context. Ask a question and replies stream from the selected model."
                   : "Add a provider, enable it and save its key in Settings → AI providers."}
               </p>
               {!defaultTarget || !aiEnabled ? (
@@ -378,31 +389,25 @@ export function AiPanel({ variant = "docked" }: { variant?: "docked" | "full" })
       </div>
 
       <div className="ai-context">
-        {CONTEXT_TOGGLES.map((toggle) => (
-          <button
-            key={toggle.key}
-            className={`ai-chip ${ai.context[toggle.key] ? "ai-chip--on" : ""}`.trim()}
-            aria-pressed={ai.context[toggle.key]}
-            onClick={() => ai.toggleContext(toggle.key)}
-          >
-            {toggle.label}
-          </button>
-        ))}
         <button
-          className={`ai-chip ${ai.context.selection ? "ai-chip--on" : ""}`.trim()}
-          aria-pressed={Boolean(ai.context.selection)}
-          onClick={() => {
-            if (ai.context.selection) ai.clearSelection();
-            else ai.captureSelection();
-          }}
-          title={
-            ai.context.selection
-              ? ai.context.selection.path
-              : "Attach the editor selection, if any"
-          }
+          className={`ai-chip ${ai.context.openFiles ? "ai-chip--on" : ""}`.trim()}
+          aria-pressed={ai.context.openFiles}
+          onClick={() => ai.toggleContext("openFiles")}
         >
-          {ai.context.selection ? "Selection attached" : "Attach selection"}
+          Open tabs
         </button>
+        {project && ai.projectLoadError ? (
+          <span className="ai-context__error" role="alert">
+            Project context unavailable: {ai.projectLoadError}
+            <button
+              className="btn btn--sm"
+              onClick={() => void loadProjectFiles()}
+              disabled={projectLoading}
+            >
+              Retry
+            </button>
+          </span>
+        ) : null}
         <span className="ai-context__summary">{describeContext(built)}</span>
       </div>
 
